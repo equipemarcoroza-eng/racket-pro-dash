@@ -27,6 +27,7 @@ export interface Student {
   nome: string;
   whatsappAluno: string;
   responsavel: string;
+  cpfResponsavel?: string;
   whatsappResponsavel: string;
   dataNascimento: string;
   sexo: "M" | "F";

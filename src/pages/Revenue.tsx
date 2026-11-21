@@ -11,6 +11,7 @@ import type { Revenue as RevenueType } from "@/data/mockData";
 import { useAppContext } from "@/contexts/AppContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { maskCpf } from "@/lib/utils";
 import logo from "@/assets/logo.png";
 import {
   CalendarClock,
@@ -406,8 +407,12 @@ const Revenue = () => {
       doc.line(20, 80, 190, 80);
 
       doc.setFontSize(12);
+      const student = students.find((s) => s.id === r.alunoId || s.nome === r.aluno);
       let y = 95;
       doc.text(`Aluno: ${r.aluno}`, 25, y); y += 10;
+      if (student?.cpfResponsavel) {
+        doc.text(`CPF do Responsável: ${maskCpf(student.cpfResponsavel)}`, 25, y); y += 10;
+      }
       doc.text(`Plano/Serviço: ${r.plano}`, 25, y); y += 10;
       doc.text(`Data de Vencimento: ${r.vencimento}`, 25, y); y += 10;
       doc.text(`Valor: R$ ${r.valor.toFixed(2).replace(".", ",")}`, 25, y); y += 10;
@@ -471,17 +476,21 @@ const Revenue = () => {
       doc.text(`Total Recebido: R$ ${pagoFiltrado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, 25, 98);
       doc.text(`Em Aberto: R$ ${abertoFiltrado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, 115, 98);
 
-      const tableData = filtered.map((r) => [
-        r.aluno,
-        r.plano,
-        r.vencimento,
-        `R$ ${r.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
-        r.status,
-      ]);
+      const tableData = filtered.map((r) => {
+        const student = students.find((s) => s.id === r.alunoId || s.nome === r.aluno);
+        return [
+          r.aluno,
+          student?.cpfResponsavel ? maskCpf(student.cpfResponsavel) : "—",
+          r.plano,
+          r.vencimento,
+          `R$ ${r.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
+          r.status,
+        ];
+      });
 
       autoTable(doc, {
         startY: 108,
-        head: [["Aluno", "Plano", "Vencimento", "Valor", "Status"]],
+        head: [["Aluno", "CPF Responsável", "Plano", "Vencimento", "Valor", "Status"]],
         body: tableData,
         theme: "striped",
         headStyles: { fillColor: [20, 40, 100] },
@@ -1202,13 +1211,13 @@ const Revenue = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Aluno</TableHead><TableHead>Plano</TableHead><TableHead>Vencimento</TableHead><TableHead>Valor</TableHead><TableHead>Status</TableHead><TableHead>Ações</TableHead>
+                <TableHead>Aluno</TableHead><TableHead>CPF Responsável</TableHead><TableHead>Plano</TableHead><TableHead>Vencimento</TableHead><TableHead>Valor</TableHead><TableHead>Status</TableHead><TableHead>Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground italic">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground italic">
                     Nenhuma cobrança encontrada para este filtro no mês selecionado ({selectedMonth}/{selectedYear}).
                   </TableCell>
                 </TableRow>
@@ -1226,6 +1235,9 @@ const Revenue = () => {
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs whitespace-nowrap">
+                      {student?.cpfResponsavel ? maskCpf(student.cpfResponsavel) : "—"}
                     </TableCell>
                     <TableCell>{r.plano}</TableCell>
                     <TableCell>{r.vencimento}</TableCell>
@@ -1265,6 +1277,7 @@ const Revenue = () => {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div><p className="text-sm text-muted-foreground">Aluno</p><p className="font-medium">{viewingReceita.aluno} {students.find(s => s.id === viewingReceita.alunoId || s.nome === viewingReceita.aluno)?.status && <span className="text-[10px] text-muted-foreground ml-1">({students.find(s => s.id === viewingReceita.alunoId || s.nome === viewingReceita.aluno)?.status})</span>}</p></div>
+                <div><p className="text-sm text-muted-foreground">CPF do Responsável</p><p className="font-medium font-mono">{(() => { const st = students.find(s => s.id === viewingReceita.alunoId || s.nome === viewingReceita.aluno); return st?.cpfResponsavel ? maskCpf(st.cpfResponsavel) : "—"; })()}</p></div>
                 <div><p className="text-sm text-muted-foreground">Plano</p><p className="font-medium">{viewingReceita.plano}</p></div>
                 <div><p className="text-sm text-muted-foreground">Vencimento</p><p className="font-medium">{viewingReceita.vencimento}</p></div>
                 <div><p className="text-sm text-muted-foreground">Valor</p><p className="font-medium sensitive-data">R$ {viewingReceita.valor.toFixed(2).replace(".", ",")}</p></div>

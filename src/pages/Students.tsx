@@ -27,7 +27,7 @@ import logo from "@/assets/logo.png";
 import { AthleteCardModal } from "@/components/AthleteCardModal";
 import { WhatsAppQuickDialog } from "@/components/WhatsAppQuickDialog";
 import { type WhatsAppMessageOptions } from "@/lib/whatsapp";
-import { maskPhone } from "@/lib/utils";
+import { maskPhone, maskCpf } from "@/lib/utils";
 
 const months = [
   { value: "01", label: "Janeiro" },
@@ -51,6 +51,7 @@ type FormState = {
   nome: string;
   whatsappAluno: string;
   responsavel: string;
+  cpfResponsavel: string;
   whatsappResponsavel: string;
   dataNascimento: string;
   sexo: Student["sexo"];
@@ -69,6 +70,7 @@ const emptyForm: FormState = {
   nome: "",
   whatsappAluno: "",
   responsavel: "",
+  cpfResponsavel: "",
   whatsappResponsavel: "",
   dataNascimento: "",
   sexo: "M",
@@ -442,6 +444,7 @@ const Students = () => {
       nome: s.nome,
       whatsappAluno: s.whatsappAluno,
       responsavel: s.responsavel,
+      cpfResponsavel: maskCpf(s.cpfResponsavel || ""),
       whatsappResponsavel: s.whatsappResponsavel,
       dataNascimento: s.dataNascimento,
       sexo: s.sexo,
@@ -515,9 +518,9 @@ const Students = () => {
 
 
   const handleExport = () => {
-    const headers = ["Nome", "WhatsApp Aluno", "Responsável", "WhatsApp Responsável", "Data Nascimento", "Sexo", "Data Entrada", "Categoria", "Plano", "Vencimento", "Status", "Indicação"];
+    const headers = ["Nome", "WhatsApp Aluno", "Responsável", "CPF Responsável", "WhatsApp Responsável", "Data Nascimento", "Sexo", "Data Entrada", "Categoria", "Plano", "Vencimento", "Status", "Indicação"];
     const rows = filtered.map((s) => [
-      s.nome, s.whatsappAluno, s.responsavel, s.whatsappResponsavel, s.dataNascimento, s.sexo, s.dataEntrada, s.categoria,
+      s.nome, s.whatsappAluno, s.responsavel, s.cpfResponsavel ? maskCpf(s.cpfResponsavel) : "", s.whatsappResponsavel, s.dataNascimento, s.sexo, s.dataEntrada, s.categoria,
       getPlanoNome(s.planoId), s.vencimento, s.status, s.indicacao || "",
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -747,6 +750,7 @@ const Students = () => {
             <div><Label>Nome do aluno</Label><Input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></div>
             <div><Label>WhatsApp Aluno</Label><Input value={form.whatsappAluno} onChange={(e) => setForm({ ...form, whatsappAluno: maskPhone(e.target.value) })} placeholder="(00) 00000-0000" /></div>
             <div><Label>Responsável</Label><Input value={form.responsavel} onChange={(e) => setForm({ ...form, responsavel: e.target.value })} /></div>
+            <div><Label>CPF do Responsável</Label><Input value={form.cpfResponsavel} onChange={(e) => setForm({ ...form, cpfResponsavel: maskCpf(e.target.value) })} placeholder="000.000.000-00" maxLength={14} inputMode="numeric" /></div>
             <div><Label>WhatsApp Responsável</Label><Input value={form.whatsappResponsavel} onChange={(e) => setForm({ ...form, whatsappResponsavel: maskPhone(e.target.value) })} placeholder="(00) 00000-0000" /></div>
             <div><Label>Data de nascimento</Label>
               <Input type="date" value={form.dataNascimento} onChange={(e) => {
@@ -1249,6 +1253,7 @@ const Students = () => {
                 <div><p className="text-sm text-muted-foreground">Nome</p><p className="font-medium">{viewingStudent.nome}</p></div>
                 <div><p className="text-sm text-muted-foreground">WhatsApp Aluno</p><p className="font-medium">{viewingStudent.whatsappAluno || "—"}</p></div>
                 <div><p className="text-sm text-muted-foreground">Responsável</p><p className="font-medium">{viewingStudent.responsavel}</p></div>
+                <div><p className="text-sm text-muted-foreground">CPF do Responsável</p><p className="font-medium font-mono">{viewingStudent.cpfResponsavel ? maskCpf(viewingStudent.cpfResponsavel) : "—"}</p></div>
                 <div><p className="text-sm text-muted-foreground">WhatsApp Responsável</p><p className="font-medium">{viewingStudent.whatsappResponsavel || "—"}</p></div>
                 <div><p className="text-sm text-muted-foreground">Data de Nascimento (Idade)</p><p className="font-medium">{new Date(viewingStudent.dataNascimento).toLocaleDateString('pt-BR', {timeZone: 'UTC'})} ({calculateAge(viewingStudent.dataNascimento)} anos)</p></div>
                 <div><p className="text-sm text-muted-foreground">Sexo</p><p className="font-medium">{viewingStudent.sexo === "M" ? "Masculino" : "Feminino"}</p></div>
