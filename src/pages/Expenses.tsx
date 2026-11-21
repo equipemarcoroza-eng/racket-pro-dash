@@ -15,7 +15,7 @@ import type { Expense, ScheduledPayment } from "@/data/mockData";
 import { useAppContext } from "@/contexts/AppContext";
 import { toast } from "sonner";
 import { useEffect } from "react";
-import { Printer } from "lucide-react";
+import { FileDown, Printer } from "lucide-react";
 import logo from "@/assets/logo.png";
 
 const periodos = ["Mês Atual", "Mês Anterior", "Últimos 3 meses", "Últimos 6 meses", "Últimos 12 meses", "Últimos 24 meses", "Últimos 36 meses", "Últimos 48 meses"];
@@ -214,7 +214,12 @@ const Expenses = () => {
       
       doc.setFontSize(14);
       doc.setTextColor(0, 0, 0);
-      doc.text(`Resumo do Período: ${periodo}`, 105, 70, { align: "center" });
+      doc.text(
+        `Resumo do Período: ${periodo}${catFilter ? ` • Categoria: ${catFilter}` : ""}`,
+        105,
+        70,
+        { align: "center" }
+      );
 
       doc.setDrawColor(200, 200, 200);
       doc.line(20, 75, 190, 75);
@@ -229,10 +234,12 @@ const Expenses = () => {
       const tableData = payments
         .filter(p => {
           if (!p.vencimento) return false;
+          if (catFilter && p.categoria !== catFilter) return false;
           const [y, m, d] = p.vencimento.split("-").map(Number);
           const vDate = new Date(y, m - 1, d);
           return vDate >= periodMetrics.startDate && vDate <= periodMetrics.endDate;
         })
+        .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
         .map(p => [
           p.fornecedor,
           p.categoria,
@@ -271,12 +278,21 @@ const Expenses = () => {
             <CardTitle className="text-2xl font-black text-white mt-1">Contas a Pagar</CardTitle>
             <p className="text-xs text-white/70 mt-1">Controle de custos operacionais e pagamentos a terceiros.</p>
           </div>
-          <Button 
-            onClick={() => setShowExpenseForm(true)}
-            className="bg-white/20 hover:bg-white/30 text-white border border-white/20 backdrop-blur-md font-semibold"
-          >
-            Nova Despesa
-          </Button>
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              onClick={handlePrintPDF}
+              className="bg-white/20 hover:bg-white/30 text-white border border-white/40 backdrop-blur-md font-semibold gap-2"
+            >
+              <FileDown className="h-4 w-4" /> Exportar PDF
+            </Button>
+            <Button 
+              onClick={() => setShowExpenseForm(true)}
+              className="bg-white/20 hover:bg-white/30 text-white border border-white/20 backdrop-blur-md font-semibold"
+            >
+              Nova Despesa
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="relative z-10">
           <div className="flex gap-2 flex-wrap">
@@ -541,7 +557,7 @@ const Expenses = () => {
               <span className="font-bold text-green-700 sensitive-data">R$ {totalPagas.toLocaleString("pt-BR")}</span>
             </div>
             <Button variant="outline" className="w-full gap-2" onClick={handlePrintPDF}>
-              <Printer className="h-4 w-4" /> Imprimir (PDF)
+              <FileDown className="h-4 w-4" /> Exportar PDF
             </Button>
           </CardContent>
         </Card>

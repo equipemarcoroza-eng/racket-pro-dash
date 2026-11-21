@@ -21,6 +21,7 @@ import {
   PhoneOff,
   ArrowDownCircle,
   Trash2,
+  FileDown,
 } from "lucide-react";
 
 import {
@@ -429,6 +430,80 @@ const Revenue = () => {
     }
   };
 
+  const handleExportPDF = async () => {
+    try {
+      const { jsPDF } = await import("jspdf");
+      const autoTable = (await import("jspdf-autotable")).default;
+      const doc = new jsPDF();
+
+      // Logo
+      try {
+        doc.addImage(logo, "PNG", 85, 10, 40, 40);
+      } catch (e) {
+        console.error("Erro ao carregar o logotipo no PDF", e);
+      }
+
+      doc.setFontSize(22);
+      doc.setTextColor(20, 40, 100);
+      doc.text("Relatório de Contas a Receber", 105, 60, { align: "center" });
+
+      doc.setFontSize(13);
+      doc.setTextColor(0, 0, 0);
+      const filterLabel = filter && filter !== "Todos" ? ` • Filtro: ${filter}` : "";
+      doc.text(`Período: ${selectedMonth}/${selectedYear}${filterLabel}`, 105, 70, { align: "center" });
+
+      doc.setDrawColor(200, 200, 200);
+      doc.line(20, 75, 190, 75);
+
+      const faturadoFiltrado = filtered
+        .filter((r) => r.status !== "Isento")
+        .reduce((acc, r) => acc + r.valor, 0);
+      const pagoFiltrado = filtered
+        .filter((r) => r.status === "Pago")
+        .reduce((acc, r) => acc + r.valor, 0);
+      const abertoFiltrado = filtered
+        .filter((r) => r.status === "Gerada" || r.status === "Em atraso")
+        .reduce((acc, r) => acc + r.valor, 0);
+
+      doc.setFontSize(11);
+      doc.text(`Lançamentos: ${filtered.length}`, 25, 84);
+      doc.text(`Total Faturado: R$ ${faturadoFiltrado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, 25, 91);
+      doc.text(`Total Recebido: R$ ${pagoFiltrado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, 25, 98);
+      doc.text(`Em Aberto: R$ ${abertoFiltrado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, 115, 98);
+
+      const tableData = filtered.map((r) => [
+        r.aluno,
+        r.plano,
+        r.vencimento,
+        `R$ ${r.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
+        r.status,
+      ]);
+
+      autoTable(doc, {
+        startY: 108,
+        head: [["Aluno", "Plano", "Vencimento", "Valor", "Status"]],
+        body: tableData,
+        theme: "striped",
+        headStyles: { fillColor: [20, 40, 100] },
+      });
+
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      doc.text(
+        `Gerado em: ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR")}`,
+        105,
+        285,
+        { align: "center" }
+      );
+
+      doc.save(`relatorio-contas-a-receber-${selectedMonth}-${selectedYear}-${Date.now()}.pdf`);
+      toast.success("Relatório PDF gerado com sucesso");
+    } catch (err) {
+      console.error("Falha ao gerar PDF", err);
+      toast.error("Erro ao gerar o relatório em PDF");
+    }
+  };
+
   const handleRecebimento = () => {
     if (!recebimentoForm.aluno || !recebimentoForm.valor) { toast.error("Preencha todos os campos"); return; }
     const day = String(now.getDate()).padStart(2, "0");
@@ -677,6 +752,13 @@ const Revenue = () => {
               className="bg-white/20 hover:bg-white/30 text-white font-bold border border-white/50 backdrop-blur-md shadow-sm drop-shadow-sm"
             >
               Registrar Recebimento Mitigado
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleExportPDF}
+              className="bg-white/20 hover:bg-white/30 text-white font-bold border border-white/50 backdrop-blur-md shadow-sm drop-shadow-sm gap-2"
+            >
+              <FileDown className="h-4 w-4" /> Exportar PDF
             </Button>
           </div>
         </CardHeader>
@@ -1072,13 +1154,14 @@ const Revenue = () => {
       {/* 3. Lista de Receitas */}
       <Card id="lista-receitas-card">
         <CardContent className="pt-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
             <div>
               <p className="text-sm text-primary font-medium">Lista de Receitas</p>
               <p className="text-xl font-bold">Mensalidades e planos ({selectedMonth}/{selectedYear})</p>
               <p className="text-xs text-muted-foreground mt-1">Registros ordenados por data de vencimento e depois por ordem alfabética.</p>
             </div>
-            <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border text-xs flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border text-xs flex-wrap">
               {[
                 { id: null, label: "Todos", count: countsByPeriodicity.Todos },
                 { id: "Mensalidade", label: "Mensal", count: countsByPeriodicity.Mensalidade },
@@ -1110,6 +1193,10 @@ const Revenue = () => {
                   </button>
                 );
               })}
+            </div>
+              <Button variant="outline" size="sm" onClick={handleExportPDF} className="gap-1.5">
+                <FileDown className="h-4 w-4" /> Exportar PDF
+              </Button>
             </div>
           </div>
           <Table>
