@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useAppContext, toIsoDate } from "@/contexts/AppContext";
 import type { AttendanceLog } from "@/data/mockData";
 import { toast } from "sonner";
@@ -11,6 +12,11 @@ import { format } from "date-fns";
 
 const diasMap: Record<string, number> = { "Dom": 0, "Seg": 1, "Ter": 2, "Qua": 3, "Qui": 4, "Sex": 5, "Sáb": 6 };
 const diasReverse: Record<number, string> = { 0: "Dom", 1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb" };
+const MOTIVOS_CANCELAMENTO_PRESET = [
+  "Chuva",
+  "Quadras Molhadas",
+  "Viagem do Aluno",
+] as const;
 
 const AttendanceControl = () => {
   const { students: mockStudents, enrollments: mockEnrollments, attendanceLogs, setAttendanceLogs, schedule: mockSchedule } = useAppContext();
@@ -18,6 +24,8 @@ const AttendanceControl = () => {
   const [presencas, setPresencas] = useState<Record<string, Record<string, AttendanceLog["presente"] | null>>>({});
   const [motivos, setMotivos] = useState<Record<string, Record<string, string>>>({});
   const [realizacaoDates, setRealizacaoDates] = useState<Record<string, Record<string, string>>>({});
+  const [cancelClassSlotId, setCancelClassSlotId] = useState<string | null>(null);
+  const [cancelClassReason, setCancelClassReason] = useState("");
 
   const dayOfWeek = new Date(selectedDate + "T12:00:00").getDay();
   const diaLabel = diasReverse[dayOfWeek];
@@ -111,7 +119,7 @@ const AttendanceControl = () => {
 
       if (localValue !== undefined && localValue !== null) {
         status = localValue;
-        motivo = status === "Cancelado" ? (motivos[slotId]?.[s.id] || "") : undefined;
+        motivo = status === "Cancelado" ? (motivos[slotId]?.[s.id] ?? logExisting?.motivoCancelamento ?? "") : undefined;
         dataReal = (status === "Miniliga" || status === "Reposição")
           ? (realizacaoDates[slotId]?.[s.id] || logExisting?.dataRealizacao || selectedDate)
           : undefined;
@@ -141,6 +149,33 @@ const AttendanceControl = () => {
       ...newLogs,
     ]);
     toast.success("Presença registrada com sucesso");
+  };
+
+  const handleOpenCancelClass = (slotId: string) => {
+    setCancelClassSlotId(slotId);
+    setCancelClassReason("");
+  };
+
+  const handleConfirmCancelClass = () => {
+    if (!cancelClassSlotId) return;
+    const alunos = getEnrolledStudents(cancelClassSlotId);
+    const reason = cancelClassReason.trim();
+    setPresencas((prev) => {
+      const slotPresencas = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotPresencas[aluno.id] = "Cancelado";
+      });
+      return { ...prev, [cancelClassSlotId]: slotPresencas };
+    });
+    setMotivos((prev) => {
+      const slotMotivos = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotMotivos[aluno.id] = reason;
+      });
+      return { ...prev, [cancelClassSlotId]: slotMotivos };
+    });
+    setCancelClassSlotId(null);
+    setCancelClassReason("");
   };
 
   return (
@@ -179,7 +214,34 @@ const AttendanceControl = () => {
         turmasDoDia.map((slot) => {
           const alunos = getEnrolledStudents(slot.id);
           const lancado = isLancado(slot.id);
-          return (
+          const handleOpenCancelClass = (slotId: string) => {
+    setCancelClassSlotId(slotId);
+    setCancelClassReason("");
+  };
+
+  const handleConfirmCancelClass = () => {
+    if (!cancelClassSlotId) return;
+    const alunos = getEnrolledStudents(cancelClassSlotId);
+    const reason = cancelClassReason.trim();
+    setPresencas((prev) => {
+      const slotPresencas = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotPresencas[aluno.id] = "Cancelado";
+      });
+      return { ...prev, [cancelClassSlotId]: slotPresencas };
+    });
+    setMotivos((prev) => {
+      const slotMotivos = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotMotivos[aluno.id] = reason;
+      });
+      return { ...prev, [cancelClassSlotId]: slotMotivos };
+    });
+    setCancelClassSlotId(null);
+    setCancelClassReason("");
+  };
+
+  return (
             <Card key={slot.id}>
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-4">
@@ -191,15 +253,7 @@ const AttendanceControl = () => {
                     <Badge variant={lancado ? "default" : "outline"}>{lancado ? "Lançada" : "Pendente"}</Badge>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" className="text-yellow-600 border-yellow-600 hover:bg-yellow-50" onClick={() => {
-                      const reason = window.prompt("Informe o motivo do cancelamento da turma:");
-                      if (reason !== null) {
-                        alunos.forEach(aluno => {
-                          togglePresenca(slot.id, aluno.id, "Cancelado");
-                          handleMotivoChange(slot.id, aluno.id, reason);
-                        });
-                      }
-                    }} disabled={alunos.length === 0}>
+                    <Button size="sm" variant="outline" className="text-yellow-600 border-yellow-600 hover:bg-yellow-50" onClick={() => handleOpenCancelClass(slot.id)} disabled={alunos.length === 0}>
                       Cancelar Turma
                     </Button>
                     <Button size="sm" onClick={() => salvarPresenca(slot.id)} disabled={alunos.length === 0}>
@@ -216,7 +270,34 @@ const AttendanceControl = () => {
                       const value = getPresenca(slot.id, aluno.id);
                       const logExisting = attendanceLogs.find((l) => l.turmaId === slot.id && l.data === selectedDate && l.alunoId === aluno.id);
                       const displayValue = value ?? (logExisting ? logExisting.presente : null);
-                      return (
+                      const handleOpenCancelClass = (slotId: string) => {
+    setCancelClassSlotId(slotId);
+    setCancelClassReason("");
+  };
+
+  const handleConfirmCancelClass = () => {
+    if (!cancelClassSlotId) return;
+    const alunos = getEnrolledStudents(cancelClassSlotId);
+    const reason = cancelClassReason.trim();
+    setPresencas((prev) => {
+      const slotPresencas = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotPresencas[aluno.id] = "Cancelado";
+      });
+      return { ...prev, [cancelClassSlotId]: slotPresencas };
+    });
+    setMotivos((prev) => {
+      const slotMotivos = { ...(prev[cancelClassSlotId] || {}) };
+      alunos.forEach((aluno) => {
+        slotMotivos[aluno.id] = reason;
+      });
+      return { ...prev, [cancelClassSlotId]: slotMotivos };
+    });
+    setCancelClassSlotId(null);
+    setCancelClassReason("");
+  };
+
+  return (
                         <div key={aluno.id} className="flex flex-col gap-2">
                             <div className="flex items-center justify-between border rounded-md p-3">
                               <p className="font-medium text-sm">{aluno.nome}</p>
@@ -263,16 +344,36 @@ const AttendanceControl = () => {
                               </div>
                             </div>
                             
-                            {displayValue === "Cancelado" && (
-                              <div className="px-3 pb-3 -mt-2">
-                                <Input 
-                                  placeholder="Motivo do cancelamento..." 
-                                  value={motivos[slot.id]?.[aluno.id] ?? (logExisting?.motivoCancelamento ?? "")}
-                                  onChange={(e) => handleMotivoChange(slot.id, aluno.id, e.target.value)}
-                                  className="text-xs border-yellow-200 focus-visible:ring-yellow-500"
-                                />
-                              </div>
-                            )}
+                            {displayValue === "Cancelado" && (() => {
+                              const currentMotivo = motivos[slot.id]?.[aluno.id] ?? (logExisting?.motivoCancelamento ?? "");
+                              return (
+                                <div className="px-3 pb-3 -mt-2 space-y-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {MOTIVOS_CANCELAMENTO_PRESET.map((preset) => {
+                                      const isSelected = currentMotivo === preset;
+                                      return (
+                                        <Button
+                                          key={preset}
+                                          type="button"
+                                          size="sm"
+                                          variant={isSelected ? "default" : "outline"}
+                                          className={`h-7 text-xs ${isSelected ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500" : "border-yellow-300 text-yellow-700 hover:bg-yellow-50"}`}
+                                          onClick={() => handleMotivoChange(slot.id, aluno.id, preset)}
+                                        >
+                                          {preset}
+                                        </Button>
+                                      );
+                                    })}
+                                  </div>
+                                  <Input 
+                                    placeholder="Motivo do cancelamento..." 
+                                    value={currentMotivo}
+                                    onChange={(e) => handleMotivoChange(slot.id, aluno.id, e.target.value)}
+                                    className="text-xs border-yellow-200 focus-visible:ring-yellow-500"
+                                  />
+                                </div>
+                              );
+                            })()}
 
                             {(displayValue === "Miniliga" || displayValue === "Reposição") && (
                               <div className="px-3 pb-3 -mt-2 flex items-center gap-2">
@@ -295,6 +396,56 @@ const AttendanceControl = () => {
           );
         })
       )}
+
+      <Dialog open={!!cancelClassSlotId} onOpenChange={(open) => { if (!open) { setCancelClassSlotId(null); setCancelClassReason(""); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancelar Turma</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Selecione um motivo rápido:</Label>
+              <div className="flex flex-wrap gap-2">
+                {MOTIVOS_CANCELAMENTO_PRESET.map((preset) => {
+                  const isSelected = cancelClassReason === preset;
+                  return (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={isSelected ? "default" : "outline"}
+                      className={isSelected ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500" : "border-yellow-300 text-yellow-700 hover:bg-yellow-50"}
+                      onClick={() => setCancelClassReason(preset)}
+                    >
+                      {preset}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cancel-class-reason">Ou digite outro motivo:</Label>
+              <Input
+                id="cancel-class-reason"
+                placeholder="Ex: Feriado, manutenção na quadra..."
+                value={cancelClassReason}
+                onChange={(e) => setCancelClassReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setCancelClassSlotId(null); setCancelClassReason(""); }}>
+              Voltar
+            </Button>
+            <Button
+              className="bg-yellow-500 hover:bg-yellow-600 text-white"
+              onClick={handleConfirmCancelClass}
+            >
+              Confirmar Cancelamento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
