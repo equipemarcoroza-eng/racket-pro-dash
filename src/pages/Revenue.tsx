@@ -40,7 +40,7 @@ const Revenue = () => {
   const [showRecebimento, setShowRecebimento] = useState(false);
   const [showAvulso, setShowAvulso] = useState(false);
   const [recebimentoForm, setRecebimentoForm] = useState({ aluno: "", valor: "", plano: "Mensalidade" });
-  const [avulsoForm, setAvulsoForm] = useState({ aluno: "", alunoId: "", valor: "", plano: "Uniformes", vencimento: new Date().toISOString().split("T")[0] });
+  const [avulsoForm, setAvulsoForm] = useState({ aluno: "", alunoId: "", valor: "", plano: "Uniformes", eventoNome: "", vencimento: new Date().toISOString().split("T")[0] });
   const [openStickerFilter, setOpenStickerFilter] = useState<"mes" | "todos" | "atrasadas">("mes");
 
   const now = new Date();
@@ -113,25 +113,34 @@ const Revenue = () => {
     const isSendingToResponsavel = isMinor && !!student?.whatsappResponsavel;
     const responsavelName = student?.responsavel ? student.responsavel.trim().split(" ")[0] : "";
     const firstName = r.aluno.split(" ")[0];
+    const isAvulsoOuEvento =
+      ["Uniformes", "Kids BT Camp", "Torneio", "Residual de Plano", "Taxa de Matrícula"].includes(r.plano) ||
+      r.plano.startsWith("Evento:");
+    const refResponsavel = isAvulsoOuEvento
+      ? `a cobrança referente a *${r.plano}*`
+      : `a mensalidade de *${r.plano}*`;
+    const refAluno = isAvulsoOuEvento
+      ? `a cobrança referente a *${r.plano}*`
+      : `sua mensalidade de *${r.plano}*`;
 
     let mensagem = "";
     if (isSendingToResponsavel) {
       const saudacao = responsavelName ? `Olá, ${responsavelName}! Tudo bem? 🎾` : `Olá! Tudo bem? 🎾`;
       if (diffDays < 0 || r.status === "Em atraso") {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nIdentificamos que a mensalidade de *${r.plano}* do(a) atleta *${r.aluno}* no valor de *${valorFmt}*, com vencimento em *${r.vencimento}*, consta em aberto no sistema.\n\nCaso já tenha efetuado o pagamento, por favor desconsidere ou nos envie o comprovante. Se precisar da chave PIX ou dados para pagamento, estamos à disposição!\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nIdentificamos que ${refResponsavel} do(a) atleta *${r.aluno}* no valor de *${valorFmt}*, com vencimento em *${r.vencimento}*, consta em aberto no sistema.\n\nCaso já tenha efetuado o pagamento, por favor desconsidere ou nos envie o comprovante. Se precisar da chave PIX ou dados para pagamento, estamos à disposição!\n\nBons treinos! 🚀`;
       } else if (diffDays === 0) {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nAvisamos que a mensalidade de *${r.plano}* do(a) atleta *${r.aluno}* no valor de *${valorFmt}* está vencendo hoje, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nAvisamos que ${refResponsavel} do(a) atleta *${r.aluno}* no valor de *${valorFmt}* está vencendo hoje, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
       } else {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nLembramos que a mensalidade de *${r.plano}* do(a) atleta *${r.aluno}* no valor de *${valorFmt}* tem vencimento próximo, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nLembramos que ${refResponsavel} do(a) atleta *${r.aluno}* no valor de *${valorFmt}* tem vencimento próximo, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
       }
     } else {
       const saudacao = `Olá, ${firstName}! Tudo bem? 🎾`;
       if (diffDays < 0 || r.status === "Em atraso") {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nIdentificamos que sua mensalidade de *${r.plano}* no valor de *${valorFmt}*, com vencimento em *${r.vencimento}*, consta em aberto no sistema.\n\nCaso já tenha efetuado o pagamento, por favor desconsidere ou nos envie o comprovante. Se precisar da chave PIX ou dados para pagamento, estamos à disposição!\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nIdentificamos que ${refAluno} no valor de *${valorFmt}*, com vencimento em *${r.vencimento}*, consta em aberto no sistema.\n\nCaso já tenha efetuado o pagamento, por favor desconsidere ou nos envie o comprovante. Se precisar da chave PIX ou dados para pagamento, estamos à disposição!\n\nBons treinos! 🚀`;
       } else if (diffDays === 0) {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nAvisamos que sua mensalidade de *${r.plano}* no valor de *${valorFmt}* está vencendo hoje, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nAvisamos que ${refAluno} no valor de *${valorFmt}* está vencendo hoje, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
       } else {
-        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nLembramos que sua mensalidade de *${r.plano}* no valor de *${valorFmt}* tem vencimento próximo, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
+        mensagem = `${saudacao}\n\nAqui é da Equipe Marco Roza.\n\nLembramos que ${refAluno} no valor de *${valorFmt}* tem vencimento próximo, em *${r.vencimento}*.\n\nQualquer dúvida estamos à disposição.\n\nBons treinos! 🚀`;
       }
     }
 
@@ -532,6 +541,10 @@ const Revenue = () => {
 
   const handleAvulso = async () => {
     if (!avulsoForm.aluno || !avulsoForm.valor || !avulsoForm.vencimento) { toast.error("Preencha todos os campos"); return; }
+    if (avulsoForm.plano === "Eventos" && !avulsoForm.eventoNome.trim()) {
+      toast.error("Informe o nome do evento");
+      return;
+    }
 
     // Converter YYYY-MM-DD para DD/MM/YYYY com padding garantido
     const [y, m, d] = avulsoForm.vencimento.split("-");
@@ -540,11 +553,15 @@ const Revenue = () => {
     const year = y;
     const vencIso = `${year}-${month}-${day}`;
 
+    const planoFinal = avulsoForm.plano === "Eventos"
+      ? `Evento: ${avulsoForm.eventoNome.trim()}`
+      : avulsoForm.plano;
+
     const dbRecord = {
       id: crypto.randomUUID(),
       aluno_id: avulsoForm.alunoId || null,
       aluno_nome: avulsoForm.aluno,
-      plano_nome: avulsoForm.plano,
+      plano_nome: planoFinal,
       vencimento: vencIso,
       valor: Number(avulsoForm.valor),
       status: "Gerada",
@@ -1438,9 +1455,45 @@ const Revenue = () => {
                   <SelectItem value="Kids BT Camp">Kids BT Camp</SelectItem>
                   <SelectItem value="Torneio">Torneio</SelectItem>
                   <SelectItem value="Residual de Plano">Residual de Plano</SelectItem>
+                  <SelectItem value="Eventos">Eventos</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {avulsoForm.plano === "Eventos" && (() => {
+              const pastEventNames = Array.from(
+                new Set([
+                  "Jantar Liga dos Alunos",
+                  ...receitas
+                    .filter((r) => r.plano.startsWith("Evento: "))
+                    .map((r) => r.plano.replace(/^Evento:\s*/, "").trim())
+                    .filter(Boolean),
+                ])
+              );
+              return (
+                <div className="space-y-2">
+                  <Label>Nome do Evento</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {pastEventNames.map((evName) => (
+                      <Button
+                        key={evName}
+                        type="button"
+                        size="sm"
+                        variant={avulsoForm.eventoNome === evName ? "default" : "outline"}
+                        className="h-7 text-xs"
+                        onClick={() => setAvulsoForm({ ...avulsoForm, eventoNome: evName })}
+                      >
+                        {evName}
+                      </Button>
+                    ))}
+                  </div>
+                  <Input
+                    placeholder="Ex: Jantar Liga dos Alunos, Confraternização..."
+                    value={avulsoForm.eventoNome}
+                    onChange={(e) => setAvulsoForm({ ...avulsoForm, eventoNome: e.target.value })}
+                  />
+                </div>
+              );
+            })()}
             <div><Label>Data de Vencimento</Label>
               <Input type="date" value={avulsoForm.vencimento} onChange={(e) => setAvulsoForm({ ...avulsoForm, vencimento: e.target.value })} />
             </div>
