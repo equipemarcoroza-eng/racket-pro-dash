@@ -154,7 +154,7 @@ export const ArenaLiveKiosk: React.FC = () => {
 
         // Frequência, Miniligas e Presenças
         const studentLogs = (attendanceLogs || []).filter((l) => l && l.alunoId === student.id);
-        const presencas = studentLogs.filter((l) => l?.presente === "Presente").length;
+        const presencas = studentLogs.filter((l) => l?.presente === "Presente" || l?.presente === "Kids Beach Camp").length;
         const reposicoes = studentLogs.filter((l) => l?.presente === "Reposição").length;
         const miniligaLogs = studentLogs.filter((l) => l?.presente === "Miniliga");
         const miniligas = miniligaLogs.length;
@@ -184,7 +184,8 @@ export const ArenaLiveKiosk: React.FC = () => {
           if (
             log?.presente === "Presente" ||
             log?.presente === "Reposição" ||
-            log?.presente === "Miniliga"
+            log?.presente === "Miniliga" ||
+            log?.presente === "Kids Beach Camp"
           ) {
             streakCount++;
           } else if (log?.presente === "Falta") {

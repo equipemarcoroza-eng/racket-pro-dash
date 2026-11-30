@@ -1220,10 +1220,10 @@ const Students = () => {
                           <TableCell>{l.slotInfo}</TableCell>
                           <TableCell>
                             <Badge 
-                              variant={l.presente === "Presente" || l.presente === "Miniliga" || l.presente === "Reposição" ? "default" : l.presente === "Falta" ? "destructive" : "secondary"}
-                              className={l.presente === "Presente" ? "bg-green-600" : l.presente === "Miniliga" ? "bg-blue-600" : l.presente === "Reposição" ? "bg-purple-600" : ""}
+                              variant={l.presente === "Presente" || l.presente === "Miniliga" || l.presente === "Reposição" || l.presente === "Kids Beach Camp" ? "default" : l.presente === "Falta" ? "destructive" : "secondary"}
+                              className={l.presente === "Presente" ? "bg-green-600" : l.presente === "Miniliga" ? "bg-blue-600" : l.presente === "Reposição" ? "bg-purple-600" : l.presente === "Kids Beach Camp" ? "bg-teal-600" : ""}
                             >
-                              {l.presente === "Falta" ? "Ausente" : l.presente}
+                              {l.presente === "Falta" ? "Ausente" : l.presente === "Kids Beach Camp" ? "Kids Camp (K)" : l.presente}
                               {l.dataRealizacao && ` (${new Date(l.dataRealizacao).toLocaleDateString('pt-BR', {timeZone: 'UTC'})})`}
                             </Badge>
                           </TableCell>

@@ -61,7 +61,7 @@ export const ChurnRadar: React.FC = () => {
 
         // Última presença registrada
         const lastPresentLog = studentLogs.find(
-          (l) => l.presente === "Presente" || l.presente === "Reposição"
+          (l) => l.presente === "Presente" || l.presente === "Reposição" || l.presente === "Kids Beach Camp"
         );
         const lastAttendanceDate = lastPresentLog?.data || null;
 
@@ -87,7 +87,7 @@ export const ChurnRadar: React.FC = () => {
         // Taxa de presença
         const totalLogs = studentLogs.length;
         const presentLogsCount = studentLogs.filter(
-          (l) => l.presente === "Presente" || l.presente === "Reposição"
+          (l) => l.presente === "Presente" || l.presente === "Reposição" || l.presente === "Kids Beach Camp"
         ).length;
         const attendanceRate = totalLogs > 0 ? (presentLogsCount / totalLogs) * 100 : 80;
 

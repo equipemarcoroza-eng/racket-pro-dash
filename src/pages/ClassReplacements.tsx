@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppContext, toIsoDate } from "@/contexts/AppContext";
 import type { AttendanceLog } from "@/data/mockData";
+import { KIDS_CAMP_LIMIT, countKidsCampUsed } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   RotateCcw,
@@ -80,6 +81,7 @@ const ClassReplacements = () => {
     new Date().toISOString().split("T")[0]
   );
   const [replacementNotes, setReplacementNotes] = useState("");
+  const [replacementType, setReplacementType] = useState<"Reposição" | "Kids Beach Camp">("Reposição");
 
   // Map of active students
   const activeStudentsMap = useMemo(() => {
@@ -116,7 +118,8 @@ const ClassReplacements = () => {
         const slot = scheduleMap.get(log.turmaId);
         const isAusente = log.presente === "Falta" || (log.presente as string) === "Ausente";
         const isCancelado = log.presente === "Cancelado";
-        const isReposta = log.presente === "Reposição";
+        const isKidsCamp = log.presente === "Kids Beach Camp";
+        const isReposta = log.presente === "Reposição" || isKidsCamp;
 
         const tipoOriginal = isCancelado ? "Cancelado" : "Ausente";
 
@@ -128,6 +131,7 @@ const ClassReplacements = () => {
           tipoOriginal,
           isAusente,
           isCancelado,
+          isKidsCamp,
           isReposta,
           motivoCancelamento: log.motivoCancelamento || "",
           dataRealizacao: log.dataRealizacao ? toIsoDate(log.dataRealizacao) : "",
@@ -283,19 +287,20 @@ const ClassReplacements = () => {
     });
     setReplacementDate(new Date().toISOString().split("T")[0]);
     setReplacementNotes(item.motivoCancelamento || "");
+    setReplacementType("Reposição");
   };
 
   // Save replacement
   const handleConfirmReplacement = () => {
     if (!dialogState.log) return;
     if (!replacementDate) {
-      toast.error("Informe a data da reposição.");
+      toast.error("Informe a data de realização.");
       return;
     }
 
     const updatedLog: AttendanceLog = {
       ...dialogState.log,
-      presente: "Reposição",
+      presente: replacementType,
       dataRealizacao: replacementDate,
       motivoCancelamento: replacementNotes.trim() ? replacementNotes.trim() : dialogState.log.motivoCancelamento,
     };
@@ -305,7 +310,11 @@ const ClassReplacements = () => {
       updatedLog,
     ]);
 
-    toast.success("Reposição registrada com sucesso!");
+    toast.success(
+      replacementType === "Kids Beach Camp"
+        ? "Falta abatida com Kids Beach Camp (K)!"
+        : "Reposição registrada com sucesso!"
+    );
     setDialogState({ open: false, log: null, alunoNome: "", turmaInfo: "", dataOrigem: "" });
   };
 
@@ -442,7 +451,13 @@ const ClassReplacements = () => {
 
           // Table of student's classes
           const studentTableData = group.items.map((item) => {
-            let statusDisplay = item.isAusente ? "Ausente (Falta)" : item.isCancelado ? "Cancelado" : "Reposta";
+            let statusDisplay = item.isAusente
+              ? "Ausente (Falta)"
+              : item.isCancelado
+              ? "Cancelado"
+              : item.isKidsCamp
+              ? "Kids Camp (K)"
+              : "Reposta";
             if (item.isReposta && item.dataRealizacao) {
               statusDisplay += ` (${formatDateBr(item.dataRealizacao)})`;
             }
@@ -932,9 +947,9 @@ const ClassReplacements = () => {
                                         <div className="flex flex-col">
                                           <Badge
                                             variant="outline"
-                                            className="border-purple-600 text-purple-700 bg-purple-50 w-fit text-[11px]"
+                                            className={item.isKidsCamp ? "border-teal-600 text-teal-700 bg-teal-50 w-fit text-[11px]" : "border-purple-600 text-purple-700 bg-purple-50 w-fit text-[11px]"}
                                           >
-                                            Reposta
+                                            {item.isKidsCamp ? "Kids Camp (K)" : "Reposta"}
                                           </Badge>
                                           {item.dataRealizacao && (
                                             <span className="text-[10px] text-muted-foreground mt-0.5">
@@ -1121,9 +1136,9 @@ const ClassReplacements = () => {
                                 <div className="flex flex-col">
                                   <Badge
                                     variant="outline"
-                                    className="border-purple-600 text-purple-700 bg-purple-50 w-fit"
+                                    className={item.isKidsCamp ? "border-teal-600 text-teal-700 bg-teal-50 w-fit" : "border-purple-600 text-purple-700 bg-purple-50 w-fit"}
                                   >
-                                    Reposta
+                                    {item.isKidsCamp ? "Kids Camp (K)" : "Reposta"}
                                   </Badge>
                                   {item.dataRealizacao && (
                                     <span className="text-[11px] text-muted-foreground mt-0.5">
@@ -1199,7 +1214,38 @@ const ClassReplacements = () => {
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">Data da Reposição:</Label>
+              <Label className="text-xs font-semibold">Tipo de Baixa:</Label>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={replacementType === "Reposição" ? "default" : "outline"}
+                  className={replacementType === "Reposição" ? "bg-purple-600 hover:bg-purple-700 text-white" : ""}
+                  onClick={() => setReplacementType("Reposição")}
+                >
+                  Reposição de Aula
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={replacementType === "Kids Beach Camp" ? "default" : "outline"}
+                  className={replacementType === "Kids Beach Camp" ? "bg-teal-600 hover:bg-teal-700 text-white" : "border-teal-300 text-teal-700 hover:bg-teal-50"}
+                  onClick={() => setReplacementType("Kids Beach Camp")}
+                >
+                  Kids Camp (K)
+                </Button>
+              </div>
+              {replacementType === "Kids Beach Camp" && dialogState.log && (
+                <p className="text-[11px] font-semibold mt-1.5 px-2 py-1 rounded bg-teal-50 text-teal-700 border border-teal-200 inline-block">
+                  {countKidsCampUsed(attendanceLogs, dialogState.log.alunoId)} / {KIDS_CAMP_LIMIT} K usados pelo aluno
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold">
+                {replacementType === "Kids Beach Camp" ? "Data do Kids Beach Camp:" : "Data da Reposição:"}
+              </Label>
               <Input
                 type="date"
                 value={replacementDate}
@@ -1229,10 +1275,10 @@ const ClassReplacements = () => {
             </Button>
             <Button
               type="button"
-              className="bg-purple-600 hover:bg-purple-700 text-white"
+              className={replacementType === "Kids Beach Camp" ? "bg-teal-600 hover:bg-teal-700 text-white" : "bg-purple-600 hover:bg-purple-700 text-white"}
               onClick={handleConfirmReplacement}
             >
-              Confirmar Agendamento
+              {replacementType === "Kids Beach Camp" ? "Confirmar Kids Camp (K)" : "Confirmar Agendamento"}
             </Button>
           </DialogFooter>
         </DialogContent>

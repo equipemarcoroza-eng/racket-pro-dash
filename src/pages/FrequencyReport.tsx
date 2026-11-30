@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { useAppContext, toIsoDate } from "@/contexts/AppContext";
 import type { AttendanceLog, ClassSlot } from "@/data/mockData";
+import { KIDS_CAMP_LIMIT, countKidsCampUsed, isAttendedStatus } from "@/lib/utils";
 import { toast } from "sonner";
 import { Printer } from "lucide-react";
 import logo from "@/assets/logo.png";
@@ -65,7 +66,7 @@ const FrequencyReport = () => {
       turmaId,
       data,
       presente: status,
-      ...(status === "Miniliga" || status === "Reposição" ? { dataRealizacao: extra } : {}),
+      ...(status === "Miniliga" || status === "Reposição" || status === "Kids Beach Camp" ? { dataRealizacao: extra } : {}),
       ...(status === "Cancelado" ? { motivoCancelamento: extra } : {})
     };
 
@@ -83,7 +84,7 @@ const FrequencyReport = () => {
     }
   };
 
-  const [specialDialog, setSpecialDialog] = useState<{ open: boolean; dateToUpdate: string; turmaId: string; status: "Miniliga" | "Reposição" | null }>({ open: false, dateToUpdate: "", turmaId: "", status: null });
+  const [specialDialog, setSpecialDialog] = useState<{ open: boolean; dateToUpdate: string; turmaId: string; status: "Miniliga" | "Reposição" | "Kids Beach Camp" | null }>({ open: false, dateToUpdate: "", turmaId: "", status: null });
   const [dataConfirmada, setDataConfirmada] = useState(String(new Date().toISOString().split("T")[0]));
 
   const confirmSpecialAction = () => {
@@ -164,7 +165,7 @@ const FrequencyReport = () => {
 
   const filteredRows = reportRows.filter((r) => r.status !== "Cancelado");
   const totalAulas = filteredRows.length;
-  const presencas = reportRows.filter((r) => r.status === "Presente" || r.status === "Miniliga" || r.status === "Reposição").length;
+  const presencas = reportRows.filter((r) => isAttendedStatus(r.status)).length;
   const faltas = reportRows.filter((r) => r.status === "Falta").length;
   const percentual = totalAulas > 0 ? Math.round((presencas / totalAulas) * 100) : 0;
 
@@ -376,14 +377,15 @@ const FrequencyReport = () => {
                               <Button size="sm" variant="outline" className="h-7 text-[10px] px-2 bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100" onClick={() => handleCancelWithPrompt(row.data, row.turmaId)}>Canc.</Button>
                               <Button size="sm" variant="outline" className="h-7 text-[10px] px-2 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Miniliga" })}>Miniliga</Button>
                               <Button size="sm" variant="outline" className="h-7 text-[10px] px-2 bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Reposição" })}>Repos.</Button>
+                              <Button size="sm" variant="outline" className="h-7 text-[10px] px-2 bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Kids Beach Camp" })}>Kids Camp (K)</Button>
                             </div>
                           ) : (
                             <div className="flex items-center gap-2">
                               <Badge 
-                                variant={row.status === "Presente" || row.status === "Miniliga" || row.status === "Reposição" ? "default" : row.status === "Falta" ? "destructive" : "outline"}
-                                className={row.status === "Presente" ? "bg-green-600" : row.status === "Cancelado" ? "bg-yellow-500 text-white border-yellow-500" : row.status === "Miniliga" ? "bg-blue-600" : row.status === "Reposição" ? "bg-purple-600" : ""}
+                                variant={isAttendedStatus(row.status) ? "default" : row.status === "Falta" ? "destructive" : "outline"}
+                                className={row.status === "Presente" ? "bg-green-600" : row.status === "Cancelado" ? "bg-yellow-500 text-white border-yellow-500" : row.status === "Miniliga" ? "bg-blue-600" : row.status === "Reposição" ? "bg-purple-600" : row.status === "Kids Beach Camp" ? "bg-teal-600" : ""}
                               >
-                                {row.status === "Falta" ? "Ausente" : row.status}
+                                {row.status === "Falta" ? "Ausente" : row.status === "Kids Beach Camp" ? "Kids Camp (K)" : row.status}
                                 {row.dataRealizacao && ` (${formatDate(row.dataRealizacao)})`}
                               </Badge>
 
@@ -391,6 +393,7 @@ const FrequencyReport = () => {
                                 <div className="flex gap-1 ml-2">
                                   <Button size="icon" variant="ghost" title="Mudar para Miniliga" className="h-6 w-6 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-full" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Miniliga" })}><span className="text-[10px] font-bold">M</span></Button>
                                   <Button size="icon" variant="ghost" title="Mudar para Reposição" className="h-6 w-6 text-purple-600 bg-purple-50 hover:bg-purple-100 rounded-full" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Reposição" })}><span className="text-[10px] font-bold">R</span></Button>
+                                  <Button size="icon" variant="ghost" title="Mudar para Kids Beach Camp (K)" className="h-6 w-6 text-teal-600 bg-teal-50 hover:bg-teal-100 rounded-full" onClick={() => setSpecialDialog({ open: true, dateToUpdate: row.data, turmaId: row.turmaId, status: "Kids Beach Camp" })}><span className="text-[10px] font-bold">K</span></Button>
                                 </div>
                               )}
                             </div>
@@ -427,6 +430,11 @@ const FrequencyReport = () => {
               <Label>Data da {specialDialog.status}</Label>
               <Input type="date" value={dataConfirmada} onChange={(e) => setDataConfirmada(e.target.value)} />
             </div>
+            {specialDialog.status === "Kids Beach Camp" && selectedAlunoId && (
+              <p className="text-xs font-semibold px-2.5 py-1.5 rounded bg-teal-50 text-teal-700 border border-teal-200 inline-block">
+                {countKidsCampUsed(attendanceLogs, selectedAlunoId)} / {KIDS_CAMP_LIMIT} K usados pelo aluno
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSpecialDialog({ ...specialDialog, open: false })}>Cancelar</Button>

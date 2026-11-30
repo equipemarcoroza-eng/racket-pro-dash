@@ -67,7 +67,7 @@ export interface AttendanceLog {
   alunoId: string;
   turmaId: string;
   data: string;
-  presente: "Presente" | "Falta" | "Cancelado" | "Miniliga" | "Reposição";
+  presente: "Presente" | "Falta" | "Cancelado" | "Miniliga" | "Reposição" | "Kids Beach Camp";
   dataRealizacao?: string;
   motivoCancelamento?: string;
   /** Miniliga que gerou este registro (presente === "Miniliga") */

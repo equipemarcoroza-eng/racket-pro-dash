@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useAppContext, toIsoDate } from "@/contexts/AppContext";
 import type { AttendanceLog } from "@/data/mockData";
+import { KIDS_CAMP_LIMIT, countKidsCampUsed } from "@/lib/utils";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -120,7 +121,7 @@ const AttendanceControl = () => {
       if (localValue !== undefined && localValue !== null) {
         status = localValue;
         motivo = status === "Cancelado" ? (motivos[slotId]?.[s.id] ?? logExisting?.motivoCancelamento ?? "") : undefined;
-        dataReal = (status === "Miniliga" || status === "Reposição")
+        dataReal = (status === "Miniliga" || status === "Reposição" || status === "Kids Beach Camp")
           ? (realizacaoDates[slotId]?.[s.id] || logExisting?.dataRealizacao || selectedDate)
           : undefined;
       } else if (logExisting) {
@@ -341,6 +342,15 @@ const AttendanceControl = () => {
                                 >
                                   Reposição
                                 </Button>
+                                <Button
+                                  size="sm"
+                                  variant={displayValue === "Kids Beach Camp" ? "default" : "outline"}
+                                  className={displayValue === "Kids Beach Camp" ? "bg-teal-600 hover:bg-teal-700 text-white border-teal-600" : ""}
+                                  onClick={() => togglePresenca(slot.id, aluno.id, "Kids Beach Camp")}
+                                  title="Kids Beach Camp (K)"
+                                >
+                                  Kids Camp (K)
+                                </Button>
                               </div>
                             </div>
                             
@@ -375,8 +385,8 @@ const AttendanceControl = () => {
                               );
                             })()}
 
-                            {(displayValue === "Miniliga" || displayValue === "Reposição") && (
-                              <div className="px-3 pb-3 -mt-2 flex items-center gap-2">
+                            {(displayValue === "Miniliga" || displayValue === "Reposição" || displayValue === "Kids Beach Camp") && (
+                              <div className="px-3 pb-3 -mt-2 flex items-center gap-3 flex-wrap">
                                 <Label className="text-xs text-muted-foreground whitespace-nowrap">Data de realização:</Label>
                                 <Input 
                                   type="date"
@@ -384,6 +394,11 @@ const AttendanceControl = () => {
                                   onChange={(e) => handleRealizacaoDateChange(slot.id, aluno.id, e.target.value)}
                                   className="text-xs w-40"
                                 />
+                                {displayValue === "Kids Beach Camp" && (
+                                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                    {countKidsCampUsed(attendanceLogs, aluno.id)} / {KIDS_CAMP_LIMIT} K usados
+                                  </span>
+                                )}
                               </div>
                             )}
                           </div>

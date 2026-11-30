@@ -59,3 +59,19 @@ export const maskCpf = (value: string) => {
     .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
     .replace(/\.(\d{3})(\d)/, ".$1-$2");
 };
+
+export const KIDS_CAMP_LIMIT = 8;
+
+/** Verifica se o status de frequência conta como presença válida */
+export const isAttendedStatus = (status?: string | null): boolean =>
+  status === "Presente" ||
+  status === "Reposição" ||
+  status === "Miniliga" ||
+  status === "Kids Beach Camp";
+
+/** Conta quantas presenças do tipo Kids Beach Camp (K) o aluno já utilizou */
+export const countKidsCampUsed = (
+  logs: Array<{ alunoId: string; presente: string }>,
+  alunoId: string
+): number =>
+  logs.filter((l) => l?.alunoId === alunoId && l?.presente === "Kids Beach Camp").length;

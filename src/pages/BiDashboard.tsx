@@ -151,7 +151,7 @@ export default function BiDashboard() {
       );
       const totalClasses = studentLogs.length;
       const presentClasses = studentLogs.filter((log) =>
-        ["Presente", "Miniliga", "Reposição"].includes(log.presente)
+        ["Presente", "Miniliga", "Reposição", "Kids Beach Camp"].includes(log.presente)
       ).length;
       const attendanceRate = totalClasses > 0 ? (presentClasses / totalClasses) * 100 : null;
 

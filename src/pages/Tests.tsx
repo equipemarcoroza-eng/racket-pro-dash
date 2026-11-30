@@ -307,7 +307,7 @@ const Tests = () => {
       let reposicoes = 0;
       let faltas = 0;
       studentLogs.forEach((l) => {
-        if (l?.presente === "Presente") presencas++;
+        if (l?.presente === "Presente" || l?.presente === "Kids Beach Camp") presencas++;
         else if (l?.presente === "Reposição") reposicoes++;
         else if (l?.presente === "Falta") faltas++;
       });
@@ -320,7 +320,7 @@ const Tests = () => {
       );
       let streakCount = 0;
       for (const log of sortedLogs) {
-        if (log?.presente === "Presente" || log?.presente === "Reposição" || log?.presente === "Miniliga") {
+        if (log?.presente === "Presente" || log?.presente === "Reposição" || log?.presente === "Miniliga" || log?.presente === "Kids Beach Camp") {
           streakCount++;
         } else if (log?.presente === "Falta") {
           break;
@@ -427,7 +427,7 @@ const Tests = () => {
   // 2. Get present students for a slot on selectedDate
   const getPresentStudents = (slotId: string) => {
     const presentIds = attendanceLogs
-      .filter(l => l.data === selectedDate && l.turmaId === slotId && (l.presente === "Presente" || l.presente === "Miniliga" || l.presente === "Reposição"))
+      .filter(l => l.data === selectedDate && l.turmaId === slotId && (l.presente === "Presente" || l.presente === "Miniliga" || l.presente === "Reposição" || l.presente === "Kids Beach Camp"))
       .map(l => l.alunoId);
     
     return students
