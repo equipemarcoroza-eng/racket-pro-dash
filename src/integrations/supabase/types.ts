@@ -455,6 +455,7 @@ export type Database = {
         Row: {
           camiseta: string | null
           categoria: string
+          cpf_responsavel: string | null
           created_at: string
           data_entrada: string
           data_nascimento: string | null
@@ -476,6 +477,7 @@ export type Database = {
         Insert: {
           camiseta?: string | null
           categoria: string
+          cpf_responsavel?: string | null
           created_at?: string
           data_entrada?: string
           data_nascimento?: string | null
@@ -496,6 +498,7 @@ export type Database = {
         Update: {
           camiseta?: string | null
           categoria?: string
+          cpf_responsavel?: string | null
           created_at?: string
           data_entrada?: string
           data_nascimento?: string | null
