@@ -412,10 +412,14 @@ export const MiniligaImportModal: React.FC<MiniligaImportModalProps> = ({
                               </select>
 
                               {p.studentId && !p.isGuest && (
-                                <UserCheck className="h-4 w-4 text-emerald-400 shrink-0" title="Aluno vinculado com sucesso" />
+                                <span title="Aluno vinculado com sucesso" aria-label="Aluno vinculado com sucesso">
+                                  <UserCheck className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                                </span>
                               )}
                               {!p.studentId && !p.isGuest && (
-                                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" title="Atenção: selecione o aluno no menu" />
+                                <span title="Atenção: selecione o aluno no menu" aria-label="Atenção: selecione o aluno no menu">
+                                  <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" aria-hidden="true" />
+                                </span>
                               )}
                             </div>
                           </td>

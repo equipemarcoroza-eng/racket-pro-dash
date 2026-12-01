@@ -478,10 +478,13 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
       if (mismatchStudents.length > 0) {
         console.log("Detectados alunos com categorias desatualizadas de acordo com a idade. Corrigindo no Supabase...", mismatchStudents);
-        supabase
-          .from("students")
-          .upsert(mismatchStudents.map(studentToDb))
-          .then(({ error }) => {
+        Promise.all(mismatchStudents.map((student) =>
+          supabase
+            .from("students")
+            .update({ categoria: student.categoria })
+            .eq("id", student.id)
+        )).then((results) => {
+            const error = results.find((result) => result.error)?.error;
             if (error) {
               console.error("Erro ao sincronizar categorias corrigidas no Supabase:", error);
             } else {
