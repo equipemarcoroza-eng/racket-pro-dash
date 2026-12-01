@@ -194,8 +194,8 @@ const Revenue = () => {
       const yStr = String(d.getFullYear());
       if (mStr !== selectedMonth || yStr !== selectedYear) return;
 
-      const student = students.find((s) => s.id === r.alunoId || s.nome === r.aluno);
-      if (!student || !["Ativo", "Passado", "Extras", "Inativo"].includes(student.status)) return;
+      const student = students.find(s => s.id === r.alunoId || normalize(s.nome) === normalize(r.aluno));
+      if (student && !["Ativo", "Passado", "Extras", "Inativo"].includes(student.status)) return;
 
       counts.Todos++;
       const per = getRevenuePeriodicity(r);
@@ -220,8 +220,8 @@ const Revenue = () => {
         revPeriodicity === filter ||
         normalize(r.plano).includes(normalize(filter));
       
-      const student = students.find(s => s.id === r.alunoId || s.nome === r.aluno);
-      const isEligible = student && ["Ativo", "Passado", "Extras", "Inativo"].includes(student.status);
+      const student = students.find(s => s.id === r.alunoId || normalize(s.nome) === normalize(r.aluno));
+      const isEligible = !student || ["Ativo", "Passado", "Extras", "Inativo"].includes(student.status);
       
       return matchesPeriod && matchesPlan && isEligible;
     })
@@ -603,8 +603,8 @@ const Revenue = () => {
     const matchesPeriod = mes === selectedMonth && ano === selectedYear;
     if (!matchesPeriod) return false;
 
-    const student = students.find(s => s.id === r.alunoId || s.nome === r.aluno);
-    return student && ["Ativo", "Passado", "Extras", "Inativo"].includes(student.status);
+    const student = students.find(s => s.id === r.alunoId || normalize(s.nome) === normalize(r.aluno));
+    return !student || ["Ativo", "Passado", "Extras", "Inativo"].includes(student.status);
   });
 
   const totalFaturadoMes = receitasMes

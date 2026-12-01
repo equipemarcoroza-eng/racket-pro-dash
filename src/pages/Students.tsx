@@ -483,9 +483,10 @@ const Students = () => {
       setStudents((prev) => prev.map((s) => s.id === editingId ? { ...s, ...form } : s));
       toast.success("Aluno atualizado com sucesso");
     } else {
+      const newStudentId = crypto.randomUUID();
       setStudents((prev) => [
         ...prev,
-        { ...form, id: crypto.randomUUID() },
+        { ...form, id: newStudentId },
       ]);
 
       // Gerar Taxa de Matrícula automaticamente (apenas se status for Ativo)
@@ -497,6 +498,7 @@ const Students = () => {
           ...prev,
           {
             id: crypto.randomUUID(),
+            alunoId: newStudentId,
             aluno: form.nome,
             plano: "Taxa de Matrícula",
             vencimento,

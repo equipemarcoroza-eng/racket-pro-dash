@@ -536,13 +536,19 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const prev = studentsRef.current;
     const next = typeof u === "function" ? (u as (p: Student[]) => Student[])(prev) : u;
     setStudentsState(next);
-    syncTable("students", prev, next, studentToDb).catch(e => console.error(e));
+    syncTable("students", prev, next, studentToDb).catch((e) => {
+      console.error("Erro ao sincronizar students:", e);
+      toast.error("Falha ao salvar aluno no banco de dados. Verifique a conexão ou os campos.");
+    });
   };
 
   const setEnrollments = (u: Updater<Enrollment>) => {
     setEnrollmentsState((prev) => {
       const next = typeof u === "function" ? (u as (p: Enrollment[]) => Enrollment[])(prev) : u;
-      syncTable("enrollments", prev, next, enrollmentToDb).catch(e => console.error(e));
+      syncTable("enrollments", prev, next, enrollmentToDb).catch((e) => {
+        console.error("Erro ao sincronizar enrollments:", e);
+        toast.error("Falha ao salvar matrícula na turma no banco de dados.");
+      });
       return next;
     });
   };
@@ -550,7 +556,10 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const setAttendanceLogs = (u: Updater<AttendanceLog>) => {
     setAttendanceLogsState((prev) => {
       const next = typeof u === "function" ? (u as (p: AttendanceLog[]) => AttendanceLog[])(prev) : u;
-      syncTable("attendance_logs", prev, next, attendanceToDb).catch(e => console.error(e));
+      syncTable("attendance_logs", prev, next, attendanceToDb).catch((e) => {
+        console.error("Erro ao sincronizar attendance_logs:", e);
+        toast.error("Falha ao salvar presença no banco de dados.");
+      });
       return next;
     });
   };
