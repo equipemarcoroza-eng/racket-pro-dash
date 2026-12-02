@@ -234,22 +234,39 @@ const Revenue = () => {
       return a.aluno.localeCompare(b.aluno);
     });
 
+  const isNonPlanCharge = (planoNome?: string | null) => {
+    const p = normalize(planoNome);
+    return (
+      p.startsWith("evento:") ||
+      p.includes("uniforme") ||
+      p.includes("avulso") ||
+      p.includes("torneio") ||
+      p.includes("kids bt camp") ||
+      p.includes("residual") ||
+      p.includes("taxa de matricula")
+    );
+  };
+
   const gerarParcelas = () => {
     const now = new Date();
     const targetMonth = now.getMonth() + 1;
     const targetYear = now.getFullYear();
     const targetTotalMonths = targetYear * 12 + targetMonth;
 
-    const alunosAtivos = students.filter((s) => s.status === "Ativo");
+    const alunosAtivos = students.filter((s) => normalize(s.status) === "ativo");
     let count = 0;
     const novas: RevenueType[] = [];
+    const semPlano: string[] = [];
 
     for (const aluno of alunosAtivos) {
       const plano = mockPlans.find((p) => p.id === aluno.planoId);
-      if (!plano) continue;
+      if (!plano) {
+        semPlano.push(aluno.nome);
+        continue;
+      }
 
       // 1. Verificação de duplicidade para o mês atual
-      // Compara por ID ou nome normalizado do aluno, independente do formato da data
+      // Ignora cobranças avulsas/eventos/uniformes/residuais/matrícula para não bloquear a mensalidade do plano
       const mesFormatado = String(targetMonth).padStart(2, "0");
       const jaExisteEsteMes = receitas.some((r) => {
         const matchesAluno =
@@ -257,13 +274,15 @@ const Revenue = () => {
           normalize(r.aluno) === normalize(aluno.nome);
         if (!matchesAluno) return false;
 
+        if (isNonPlanCharge(r.plano)) return false;
+
         const d = parseDate(r.vencimento);
         return d.getFullYear() === targetYear && d.getMonth() + 1 === targetMonth;
       });
 
       if (jaExisteEsteMes) continue;
 
-      // 2. Encontrar parcelas anteriores do aluno para calcular periodicidade
+      // 2. Encontrar parcelas anteriores do plano do aluno para calcular periodicidade
       const parcelasAluno = receitas
         .filter((rec) => {
           const matchesAluno =
@@ -271,16 +290,16 @@ const Revenue = () => {
             normalize(rec.aluno) === normalize(aluno.nome);
           if (!matchesAluno) return false;
 
-          // Ignora avulsos e uniformes
-          const pNorm = normalize(rec.plano);
-          if (pNorm.includes("uniforme") || pNorm.includes("avulso")) return false;
+          // Ignora avulsos, eventos, uniformes, residuais e taxa de matrícula
+          if (isNonPlanCharge(rec.plano)) return false;
 
           // Deve coincidir com o plano atual ou conter a periodicidade (ex: trimestral)
+          const pNorm = normalize(rec.plano);
           const planNorm = normalize(plano.nome);
           const periodicidadeNorm = normalize(plano.periodicidade);
           return (
             pNorm === planNorm ||
-            pNorm.includes(periodicidadeNorm) ||
+            (periodicidadeNorm !== "" && pNorm.includes(periodicidadeNorm)) ||
             rec.valor === plano.valor
           );
         })
@@ -291,18 +310,18 @@ const Revenue = () => {
       const ultimaParcela = parcelasAluno[0];
       let deveGerar = false;
 
+      const perNorm = normalize(plano.periodicidade);
       if (ultimaParcela) {
         const lastMonth = ultimaParcela.date.getMonth() + 1;
         const lastYear = ultimaParcela.date.getFullYear();
         const lastTotalMonths = lastYear * 12 + lastMonth;
         const diffMonths = targetTotalMonths - lastTotalMonths;
 
-        const periodicity = plano.periodicidade;
-        if (periodicity === "Mensal" && diffMonths >= 1) deveGerar = true;
-        else if (periodicity === "Trimestral" && diffMonths >= 3) deveGerar = true;
-        else if (periodicity === "Semestral" && diffMonths >= 6) deveGerar = true;
-        else if (periodicity === "Anual" && diffMonths >= 12) deveGerar = true;
-        else if (!periodicity && diffMonths >= 1) deveGerar = true;
+        if (perNorm === "mensal" && diffMonths >= 1) deveGerar = true;
+        else if (perNorm === "trimestral" && diffMonths >= 3) deveGerar = true;
+        else if (perNorm === "semestral" && diffMonths >= 6) deveGerar = true;
+        else if (perNorm === "anual" && diffMonths >= 12) deveGerar = true;
+        else if (!perNorm && diffMonths >= 1) deveGerar = true;
       } else {
         // Aluno ativo sem parcelas anteriores registradas:
         // Usa a data de entrada do aluno para alinhar o ciclo da periodicidade
@@ -317,18 +336,17 @@ const Revenue = () => {
             if (diffFromEntry < 0) {
               deveGerar = false;
             } else {
-              const periodicity = plano.periodicidade;
-              if (periodicity === "Mensal") deveGerar = true;
-              else if (periodicity === "Trimestral") deveGerar = diffFromEntry % 3 === 0;
-              else if (periodicity === "Semestral") deveGerar = diffFromEntry % 6 === 0;
-              else if (periodicity === "Anual") deveGerar = diffFromEntry % 12 === 0;
+              if (perNorm === "mensal") deveGerar = true;
+              else if (perNorm === "trimestral") deveGerar = diffFromEntry % 3 === 0;
+              else if (perNorm === "semestral") deveGerar = diffFromEntry % 6 === 0;
+              else if (perNorm === "anual") deveGerar = diffFromEntry % 12 === 0;
               else deveGerar = true;
             }
           } else {
-            deveGerar = plano.periodicidade === "Mensal";
+            deveGerar = perNorm === "mensal";
           }
         } else {
-          deveGerar = plano.periodicidade === "Mensal";
+          deveGerar = perNorm === "mensal";
         }
       }
 
@@ -351,6 +369,10 @@ const Revenue = () => {
         });
         count++;
       }
+    }
+
+    if (semPlano.length > 0) {
+      toast.warning(`Aluno(s) ativo(s) sem plano vinculado: ${semPlano.join(", ")}`, { duration: 7000 });
     }
 
     if (count > 0) {
