@@ -40,7 +40,7 @@ const Revenue = () => {
   const [showRecebimento, setShowRecebimento] = useState(false);
   const [showAvulso, setShowAvulso] = useState(false);
   const [recebimentoForm, setRecebimentoForm] = useState({ aluno: "", valor: "", plano: "Mensalidade" });
-  const [avulsoForm, setAvulsoForm] = useState({ aluno: "", alunoId: "", valor: "", plano: "Uniformes", eventoNome: "", vencimento: new Date().toISOString().split("T")[0] });
+  const [avulsoForm, setAvulsoForm] = useState({ aluno: "", alunoId: "", valor: "", plano: "Uniformes", eventoNome: "", participanteNome: "", vencimento: new Date().toISOString().split("T")[0] });
   const [openStickerFilter, setOpenStickerFilter] = useState<"mes" | "todos" | "atrasadas">("mes");
 
   const now = new Date();
@@ -114,8 +114,11 @@ const Revenue = () => {
     const responsavelName = student?.responsavel ? student.responsavel.trim().split(" ")[0] : "";
     const firstName = r.aluno.split(" ")[0];
     const isAvulsoOuEvento =
-      ["Uniformes", "Kids BT Camp", "Torneio", "Residual de Plano", "Taxa de Matrícula"].includes(r.plano) ||
-      r.plano.startsWith("Evento:");
+      ["Uniformes", "Residual de Plano", "Taxa de Matrícula"].includes(r.plano) ||
+      r.plano.startsWith("Evento:") ||
+      r.plano.startsWith("Kids BT Camp") ||
+      r.plano.startsWith("Torneio") ||
+      r.plano.startsWith("Miniliga");
     const refResponsavel = isAvulsoOuEvento
       ? `a cobrança referente a *${r.plano}*`
       : `a mensalidade de *${r.plano}*`;
@@ -241,6 +244,7 @@ const Revenue = () => {
       p.includes("uniforme") ||
       p.includes("avulso") ||
       p.includes("torneio") ||
+      p.includes("miniliga") ||
       p.includes("kids bt camp") ||
       p.includes("residual") ||
       p.includes("taxa de matricula")
@@ -575,9 +579,15 @@ const Revenue = () => {
     const year = y;
     const vencIso = `${year}-${month}-${day}`;
 
-    const planoFinal = avulsoForm.plano === "Eventos"
-      ? `Evento: ${avulsoForm.eventoNome.trim()}`
-      : avulsoForm.plano;
+    let planoFinal = avulsoForm.plano;
+    if (avulsoForm.plano === "Eventos") {
+      planoFinal = `Evento: ${avulsoForm.eventoNome.trim()}`;
+    } else if (
+      (avulsoForm.plano === "Kids BT Camp" || avulsoForm.plano === "Torneio" || avulsoForm.plano === "Miniliga") &&
+      avulsoForm.participanteNome.trim()
+    ) {
+      planoFinal = `${avulsoForm.plano}: ${avulsoForm.participanteNome.trim()}`;
+    }
 
     const dbRecord = {
       id: crypto.randomUUID(),
@@ -1475,12 +1485,25 @@ const Revenue = () => {
                 <SelectContent>
                   <SelectItem value="Uniformes">Uniformes</SelectItem>
                   <SelectItem value="Kids BT Camp">Kids BT Camp</SelectItem>
+                  <SelectItem value="Miniliga">Miniliga</SelectItem>
                   <SelectItem value="Torneio">Torneio</SelectItem>
                   <SelectItem value="Residual de Plano">Residual de Plano</SelectItem>
                   <SelectItem value="Eventos">Eventos</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {(avulsoForm.plano === "Kids BT Camp" || avulsoForm.plano === "Torneio" || avulsoForm.plano === "Miniliga") && (
+              <div className="space-y-1.5">
+                <Label>
+                  Nome do Participante <span className="text-xs text-muted-foreground font-normal">(não aluno / opcional)</span>
+                </Label>
+                <Input
+                  placeholder="Ex: Maria Clara (informe se não for aluno)"
+                  value={avulsoForm.participanteNome}
+                  onChange={(e) => setAvulsoForm({ ...avulsoForm, participanteNome: e.target.value })}
+                />
+              </div>
+            )}
             {avulsoForm.plano === "Eventos" && (() => {
               const pastEventNames = Array.from(
                 new Set([
