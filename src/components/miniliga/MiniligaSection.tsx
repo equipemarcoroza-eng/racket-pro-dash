@@ -1151,7 +1151,7 @@ export const MiniligaSection: React.FC = () => {
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-1">
                           {selectedCount === 10
-                            ? "Todos contra todos • 10 Rodadas (20 jogos • Final opcional)"
+                            ? "Todos contra todos • 12 Rodadas (23 jogos • Final opcional)"
                             : "Todos contra todos rotativo"}
                         </p>
                       </div>

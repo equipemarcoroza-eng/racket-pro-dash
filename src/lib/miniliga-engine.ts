@@ -385,45 +385,51 @@ function generate10PlayersIntergrupos(p: MiniligaParticipant[]) {
 }
 
 /**
- * 10 JOGADORES - MODELO ROTATIVO GERAL (TODOS CONTRA TODOS)
- * 10 Rodadas em 2 quadras simultâneas (20 jogos no total):
- * - Cada atleta joga exatamente 8 partidas e folga 2 rodadas (espaçadas em 5 rodadas).
- * - Todas as 40 duplas formadas são 100% inéditas (zero repetição de parceiro).
- * - Todos enfrentam todos os outros 9 atletas ao longo da fase classificatória.
+ * 10 JOGADORES - MODELO ROTATIVO GERAL OFICIAL MARCO ROZA (TODOS CONTRA TODOS)
+ * 12 Rodadas em 2 quadras simultâneas (23 jogos no total):
+ * - Rodadas 1 a 11: 22 jogos (todas as duplas e confrontos oficiais da planilha).
+ * - Rodada 12: Dupla 6/7 (índices 5 e 6) enfrenta 1 dupla sorteada aleatoriamente de apoio.
+ * - Todas as 45 duplas possíveis (todos com todos os 9 colegas) são formadas!
+ * - Regra da dupla sorteada de apoio (supportPairPlayerIds):
+ *   Os pontos/vitória/derrota contam normalmente para a dupla 6/7 (inclusive saldo negativo se perder),
+ *   enquanto a dupla sorteada de apoio não ganha nem perde nada (0 na classificação).
  */
 function generate10PlayersRotativo(p: MiniligaParticipant[]) {
   const matches: MiniligaMatch[] = [];
   const schedule = [
-    // R1 (Folgam: 0, 1)
-    { r: 1, c: 1, a: [4, 9], b: [2, 7] },
-    { r: 1, c: 2, a: [5, 8], b: [3, 6] },
-    // R2 (Folgam: 2, 3)
-    { r: 2, c: 1, a: [1, 4], b: [0, 5] },
-    { r: 2, c: 2, a: [6, 8], b: [7, 9] },
-    // R3 (Folgam: 4, 5)
-    { r: 3, c: 1, a: [3, 7], b: [1, 9] },
-    { r: 3, c: 2, a: [0, 6], b: [2, 8] },
-    // R4 (Folgam: 6, 7)
-    { r: 4, c: 1, a: [1, 8], b: [3, 5] },
-    { r: 4, c: 2, a: [0, 4], b: [2, 9] },
-    // R5 (Folgam: 8, 9)
-    { r: 5, c: 1, a: [1, 2], b: [4, 5] },
-    { r: 5, c: 2, a: [6, 7], b: [0, 3] },
-    // R6 (Folgam: 0, 1)
-    { r: 6, c: 1, a: [4, 8], b: [6, 9] },
-    { r: 6, c: 2, a: [2, 3], b: [5, 7] },
-    // R7 (Folgam: 2, 3)
-    { r: 7, c: 1, a: [0, 1], b: [8, 9] },
-    { r: 7, c: 2, a: [5, 6], b: [4, 7] },
-    // R8 (Folgam: 4, 5)
-    { r: 8, c: 1, a: [3, 9], b: [0, 8] },
-    { r: 8, c: 2, a: [1, 7], b: [2, 6] },
-    // R9 (Folgam: 6, 7)
-    { r: 9, c: 1, a: [0, 9], b: [1, 5] },
-    { r: 9, c: 2, a: [2, 4], b: [3, 8] },
-    // R10 (Folgam: 8, 9)
-    { r: 10, c: 1, a: [3, 4], b: [1, 6] },
-    { r: 10, c: 2, a: [0, 7], b: [2, 5] },
+    // R1
+    { r: 1, c: 1, a: [0, 9], b: [1, 8] }, // 1/10 vs 2/9
+    { r: 1, c: 2, a: [2, 7], b: [3, 6] }, // 3/8 vs 4/7
+    // R2
+    { r: 2, c: 1, a: [4, 5], b: [0, 8] }, // 5/6 vs 1/9
+    { r: 2, c: 2, a: [7, 9], b: [1, 6] }, // 8/10 vs 2/7
+    // R3
+    { r: 3, c: 1, a: [2, 5], b: [3, 4] }, // 3/6 vs 4/5
+    { r: 3, c: 2, a: [0, 7], b: [8, 6] }, // 1/8 vs 9/7
+    // R4
+    { r: 4, c: 1, a: [9, 5], b: [1, 4] }, // 10/6 vs 2/5
+    { r: 4, c: 2, a: [2, 3], b: [0, 6] }, // 3/4 vs 1/7
+    // R5
+    { r: 5, c: 1, a: [7, 5], b: [8, 4] }, // 8/6 vs 9/5
+    { r: 5, c: 2, a: [9, 3], b: [1, 2] }, // 10/4 vs 2/3
+    // R6
+    { r: 6, c: 1, a: [0, 5], b: [6, 4] }, // 1/6 vs 7/5
+    { r: 6, c: 2, a: [7, 3], b: [8, 2] }, // 8/4 vs 9/3
+    // R7
+    { r: 7, c: 1, a: [9, 1], b: [0, 4] }, // 10/2 vs 1/5
+    { r: 7, c: 2, a: [5, 3], b: [6, 2] }, // 6/4 vs 7/3
+    // R8
+    { r: 8, c: 1, a: [7, 1], b: [8, 9] }, // 8/2 vs 9/10
+    { r: 8, c: 2, a: [0, 3], b: [2, 4] }, // 1/4 vs 3/5
+    // R9
+    { r: 9, c: 1, a: [5, 1], b: [6, 9] }, // 6/2 vs 7/10
+    { r: 9, c: 2, a: [8, 7], b: [0, 2] }, // 9/8 vs 1/3
+    // R10
+    { r: 10, c: 1, a: [3, 1], b: [4, 9] }, // 4/2 vs 5/10
+    { r: 10, c: 2, a: [5, 8], b: [6, 7] }, // 6/9 vs 7/8
+    // R11
+    { r: 11, c: 1, a: [0, 1], b: [2, 9] }, // 1/2 vs 3/10
+    { r: 11, c: 2, a: [3, 8], b: [4, 7] }, // 4/9 vs 5/8
   ];
 
   schedule.forEach((pr, idx) => {
@@ -439,7 +445,28 @@ function generate10PlayersRotativo(p: MiniligaParticipant[]) {
     });
   });
 
-  return { matches, totalRounds: 10, courtsCount: 2 };
+  // R12: 6/7 (índices 5 e 6) vs Dupla sorteada aleatoriamente entre os outros 8 atletas
+  const poolIndices = [0, 1, 2, 3, 4, 7, 8, 9];
+  for (let i = poolIndices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [poolIndices[i], poolIndices[j]] = [poolIndices[j], poolIndices[i]];
+  }
+  const sup1 = p[poolIndices[0]].id;
+  const sup2 = p[poolIndices[1]].id;
+
+  matches.push({
+    id: `match-10p-rot-23`,
+    roundNumber: 12,
+    courtNumber: 1,
+    teamA: { player1Id: p[5].id, player2Id: p[6].id }, // 6 / 7
+    teamB: { player1Id: sup1, player2Id: sup2 }, // Dupla sorteada de apoio (não pontua)
+    scoreA: null,
+    scoreB: null,
+    isCompleted: false,
+    supportPairPlayerIds: [sup1, sup2],
+  });
+
+  return { matches, totalRounds: 12, courtsCount: 2 };
 }
 
 /**
