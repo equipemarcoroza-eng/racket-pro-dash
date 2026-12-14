@@ -57,6 +57,7 @@ import {
   Cloud,
   LogOut,
   FileSpreadsheet,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -757,6 +758,26 @@ export const MiniligaSection: React.FC = () => {
     toast.success("Mesa liberada! A Miniliga permanece salva com segurança no Histórico e no Lovable Cloud.");
   };
 
+  const handleRenameSession = async () => {
+    if (!session) return;
+    const newTitle = window.prompt("Novo nome da Miniliga:", session.title);
+    if (!newTitle || !newTitle.trim() || newTitle.trim() === session.title) return;
+
+    const updated: MiniligaSession = {
+      ...session,
+      title: newTitle.trim(),
+    };
+    setSession(updated);
+    miniligaStorage.saveActiveSession(updated);
+    if (updated.status === "finalizada") {
+      miniligaStorage.saveToHistory(updated);
+    }
+    if (!updated.isSimulation) {
+      await miniligaStorage.saveCloudNow(updated);
+    }
+    toast.success(`Miniliga renomeada para "${updated.title}"!`);
+  };
+
   const handleResetSession = () => {
     if (session?.status === "finalizada") {
       handleExitSession();
@@ -875,6 +896,17 @@ export const MiniligaSection: React.FC = () => {
                     </Button>
                   </>
                 )}
+
+                <Button
+                  onClick={handleRenameSession}
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 border-border/80 text-foreground hover:bg-muted font-bold text-xs"
+                  title="Renomear esta Miniliga"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Renomear
+                </Button>
 
                 <Button
                   onClick={() => setSummaryModalOpen(true)}
@@ -1318,6 +1350,17 @@ export const MiniligaSection: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  onClick={handleRenameSession}
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 border-border/80 text-foreground hover:bg-muted font-bold text-xs"
+                  title="Renomear esta Miniliga"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Renomear
+                </Button>
+
                 <Button
                   onClick={() => setSummaryModalOpen(true)}
                   size="sm"
