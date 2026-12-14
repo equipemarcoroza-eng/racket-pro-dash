@@ -341,9 +341,9 @@ export const MiniligaSection: React.FC = () => {
 
     const participants: MiniligaParticipant[] = customPlayers.map((cp, idx) => {
       let groupNumber: 1 | 2 | undefined = undefined;
-      if (selectedCount === 8) {
+      if (selectedCount === 8 && selectedModel === "intergrupos") {
         groupNumber = idx < 4 ? 1 : 2;
-      } else if (selectedCount === 10) {
+      } else if (selectedCount === 10 && selectedModel === "intergrupos") {
         groupNumber = idx < 5 ? 1 : 2;
       }
 
@@ -1150,7 +1150,9 @@ export const MiniligaSection: React.FC = () => {
                           <RotateCcw className="w-3.5 h-3.5" /> Rodízio Geral
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-1">
-                          Todos contra todos rotativo
+                          {selectedCount === 10
+                            ? "Todos contra todos • 10 Rodadas (20 jogos • Final opcional)"
+                            : "Todos contra todos rotativo"}
                         </p>
                       </div>
                     </div>
