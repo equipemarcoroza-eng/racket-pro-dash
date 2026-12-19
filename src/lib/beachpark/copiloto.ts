@@ -1,6 +1,6 @@
 // Copiloto do Estudo Beach Park: responde com os números atuais do BI, sem chamar serviço externo.
 
-import { calcular, contaPassoAPasso, fluxoCaixa, meses, mesRetorno, moeda, ocupacaoEquilibrio, pct, exposicaoMaxima } from "./model";
+import { linhas18h, receitaGrade, calcular, contaPassoAPasso, fluxoCaixa, meses, mesRetorno, moeda, ocupacaoEquilibrio, pct, exposicaoMaxima } from "./model";
 import { parecerViabilidade } from "./orientacoes";
 import type { BeachParkState } from "./types";
 
@@ -38,7 +38,7 @@ export function responder(pergunta: string, s: BeachParkState): RespostaCopiloto
   }
   if (tem("oferecer", "oferta", "contraproposta", "preco", "valor justo", "quanto vale", "pagar")) {
     return {
-      texto: `Pelos números do cenário realista, a Arena vale cerca de ${moeda(calcular(s, s.cenarios.find((c) => c.id === "realista")!).valorJusto)}. O teto para retorno em ${s.negociacao.paybackAlvoMeses} meses é ${moeda(p.precoTeto)}. Minha sugestão: abrir perto de ${moeda(Math.round((p.precoRecomendado * 0.9) / 5000) * 5000)} e não passar de ${moeda(Math.round(p.precoRecomendado / 5000) * 5000)}, com a reforma abatida do preço.`,
+      texto: `Pelos números do cenário realista, a Arena vale cerca de ${moeda(calcular(s, s.cenarios.find((c) => c.id === "realista")!).valorJusto)}. O teto para retorno em ${s.negociacao.paybackAlvoMeses} meses é ${moeda(p.precoTeto)}. O pedido é ${moeda(s.negociacao.precoPedido)}. Minha sugestão: abrir perto de ${moeda(p.abertura)} e não passar de ${moeda(p.limite)}, com a reforma abatida do preço.`,
       capitulo: "negociacao",
     };
   }
@@ -65,9 +65,12 @@ export function responder(pergunta: string, s: BeachParkState): RespostaCopiloto
     };
   }
   if (tem("18h", "18 h", "560", "dezoito")) {
-    const n = s.grade.celulas.flat(2).filter((c) => c.t === "confirmar").length;
+    const g = linhas18h(s);
+    const plan = s.cenarios.find((c) => c.id === "planilha") ?? ativo;
+    const antes = receitaGrade(s, plan).confirmar18h;
+    const depois = receitaGrade(s, { ...plan, corrigir18h: true }).confirmar18h;
     return {
-      texto: `Às 18h, ${n} quadras estão com R$ 560 cada na planilha, o que dá ${moeda(n * 560)} por semana. A premissa da hora às 18h é R$ 60. As 10 ligas da planilha estão às 19h. Vale confirmar com o Marco: se for R$ 60, a receita cai cerca de ${moeda(n * 500 * s.premissas.semanasMes)} por mês.`,
+      texto: `O Marco confirmou que foi erro: na linha 15 da planilha (18h) ele repetiu o valor da liga, R$ 560, em ${g.reduce((x, y) => x + y.quadras, 0)} quadras. O certo é a hora de quadra, R$ 60. A linha cai de ${moeda(antes)} para ${moeda(depois)} por semana, cerca de ${moeda((antes - depois) * s.premissas.semanasMes)} a menos por mês. A correção já está nos cenários otimista, realista e conservador.`,
       capitulo: "receitas",
     };
   }

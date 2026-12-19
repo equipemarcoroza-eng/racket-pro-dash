@@ -28,9 +28,10 @@ describe("Beach Park: reproduz a planilha do Marco", () => {
     expect(r.lucroMensal).toBe(91200);
   });
 
-  it("linha das 18h vale R$ 10.640 por semana na planilha", () => {
+  it("linha das 18h: R$ 10.640 na planilha, R$ 1.140 corrigida para R$ 60 a hora", () => {
     expect(r.gradeSemanal.confirmar18h).toBe(10640);
     const corrigido = receitaGrade(s, { ...planilha, corrigir18h: true });
+    // erro confirmado pelo Marco: 19 quadras às 18h com o valor da liga; o certo é R$ 60 por hora
     expect(corrigido.confirmar18h).toBe(19 * 60);
   });
 });

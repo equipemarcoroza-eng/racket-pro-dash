@@ -39,7 +39,7 @@ const PASSOS = [
   { alvo: "kpis", titulo: "Os números principais", texto: "Pedido, investimento total, lucro do mês, tempo de retorno e quanto a Arena vale pelos números." },
   { alvo: "veredito", titulo: "O parecer", texto: "Um resumo que se recalcula sozinho. Clique nele para ir ao detalhamento nas Orientações Executivas." },
   { alvo: "cap-conta", titulo: "A conta, passo a passo", texto: "Da planilha até o cenário realista: cada barra mostra um ajuste e quanto ele muda o lucro." },
-  { alvo: "grade", titulo: "A grade da planilha", texto: "Clique em uma quadra para mudar valor ou tipo de uso. As quadras das 18h com borda amarela precisam de confirmação do Marco." },
+  { alvo: "grade", titulo: "A grade da planilha", texto: "Clique em uma quadra para mudar valor ou tipo de uso. As quadras das 18h com borda amarela têm o erro da planilha (R$ 560 no lugar de R$ 60), já corrigido nos cenários." },
   { alvo: "tabela-cenarios", titulo: "Premissas editáveis", texto: "Ocupação, Clube, bar, impostos e meses fracos de cada cenário. Clique no nome para usar o cenário em todo o BI." },
   { alvo: "proposta", titulo: "Simule a proposta", texto: "Preço, entrada, parcelas e carência. Veja se a parcela cabe no lucro e quanto dinheiro o Marco precisa ter." },
   { alvo: "cap-checklist", titulo: "Checagem antes de assinar", texto: "Terreno, faturamento real, bar e drenagem. Marquem o andamento de cada item." },

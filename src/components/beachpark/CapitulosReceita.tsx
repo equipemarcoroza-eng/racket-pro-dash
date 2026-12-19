@@ -219,7 +219,7 @@ export function CapReceitas() {
   const composicao = [
     { nome: "Locações", valor: r.gradeSemanal.locacao * estado.premissas.semanasMes },
     { nome: "Ligas (19h)", valor: r.gradeSemanal.ligas * estado.premissas.semanasMes },
-    { nome: "Linha das 18h", valor: r.gradeSemanal.confirmar18h * estado.premissas.semanasMes },
+    { nome: "Locações das 18h", valor: r.gradeSemanal.confirmar18h * estado.premissas.semanasMes },
     { nome: "Day use", valor: r.gradeSemanal.dayuse * estado.premissas.semanasMes },
     { nome: "Eventos", valor: r.gradeSemanal.eventos * estado.premissas.semanasMes },
     { nome: "Clube", valor: r.clubeMensal },
@@ -314,7 +314,7 @@ export function CapReceitas() {
               <span className="inline-block size-3 rounded border bg-muted" /> ocupada sem receita própria (Clube, liga, Quadra Marco Roza)
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block size-3 rounded ring-2 ring-amber-400" /> a confirmar (18h)
+              <span className="inline-block size-3 rounded ring-2 ring-amber-400" /> 18h: planilha repetiu o valor da liga (erro confirmado pelo Marco)
             </span>
           </div>
 

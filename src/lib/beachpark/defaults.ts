@@ -81,7 +81,7 @@ export const CENARIOS_PADRAO: Cenario[] = [
   {
     id: "otimista",
     nome: "Otimista",
-    descricao: "Arena quase cheia o ano todo, com custos completos e a linha das 18h corrigida.",
+    descricao: "Arena quase cheia o ano todo, com custos completos e o erro da linha das 18h corrigido.",
     ocupacaoLocacao: 0.85,
     ocupacaoLigas: 0.95,
     ocupacaoDayUse: 0.85,
@@ -249,5 +249,5 @@ export const ROTULO_TIPO: Record<TipoCelula, string> = {
   clube: "Clube",
   evento: "Evento / grupo",
   marco: "Quadra Marco Roza",
-  confirmar: "A confirmar (18h)",
+  confirmar: "18h: erro da planilha",
 };

@@ -74,8 +74,7 @@ export function receitaGrade(s: BeachParkState, c: Cenario): ReceitaGrade {
             r.eventos += v * c.ocupacaoLocacao;
             break;
           case "confirmar":
-            // Linha das 18h: na planilha cada quadra está com R$ 560, mas a premissa da hora às 18h é R$ 60.
-            r.confirmar18h += c.corrigir18h ? p.precoHora18 * c.ocupacaoLocacao : v * c.ocupacaoLocacao;
+            // Linha das 18h: tratada por horário, logo abaixo.
             break;
           default:
             break;
@@ -83,10 +82,37 @@ export function receitaGrade(s: BeachParkState, c: Cenario): ReceitaGrade {
       }),
     ),
   );
+  // Linha 15 da planilha (18h). O Marco confirmou (áudio de 19/12/2026) que repetiu ali o valor
+  // da liga, R$ 560, por engano. O certo é a hora de quadra às 18h (premissa de R$ 60).
+  linhas18h(s).forEach((g) => {
+    r.confirmar18h += g.quadras * (c.corrigir18h ? p.precoHora18 : g.valor) * c.ocupacaoLocacao;
+  });
   r.total = r.locacao + r.ligas + r.dayuse + r.eventos + r.confirmar18h;
   return r;
 }
 
+export interface Grupo18h {
+  hora: number;
+  dia: number;
+  quadras: number;
+  valor: number;
+}
+
+/** Agrupa, por horário e dia, as quadras da linha das 18h lançadas com o valor da liga. */
+export function linhas18h(s: BeachParkState): Grupo18h[] {
+  const grupos: Grupo18h[] = [];
+  s.grade.celulas.forEach((dias, h) =>
+    dias.forEach((qs, d) => {
+      const cels = qs.filter((c) => c.t === "confirmar");
+      if (!cels.length) return;
+      const valor = cels.reduce((a, c) => a + (Number(c.v) || 0), 0) / cels.length;
+      grupos.push({ hora: s.grade.horas[h], dia: d, quadras: cels.length, valor });
+    }),
+  );
+  return grupos;
+}
+
+/** Ligas por semana: uma célula "liga" por liga (as 10 das 19h, em células mescladas de 2 quadras). */
 export function contarLigasSemana(s: BeachParkState): number {
   let n = 0;
   s.grade.celulas.forEach((dias) => dias.forEach((qs) => qs.forEach((cel) => cel.t === "liga" && n++)));
@@ -317,8 +343,8 @@ export function contaPassoAPasso(s: BeachParkState, alvo: Cenario): { inicio: nu
   const passos: { id: string; rotulo: string; explicacao: string; aplica: (c: Cenario) => Cenario }[] = [
     {
       id: "18h",
-      rotulo: "Linha das 18h",
-      explicacao: "As quadras das 18h estão com R$ 560 cada. Pela premissa, a hora às 18h vale R$ 60.",
+      rotulo: "Erro da linha das 18h",
+      explicacao: "O Marco confirmou que repetiu o valor da liga (R$ 560) nas quadras das 18h por engano. O certo é a hora de quadra, R$ 60.",
       aplica: (c) => ({ ...c, corrigir18h: alvo.corrigir18h }),
     },
     {

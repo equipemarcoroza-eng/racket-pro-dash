@@ -1,7 +1,7 @@
 // Orientações Executivas e parecer de viabilidade, gerados a partir dos números do estudo.
 // Tudo aqui se recalcula quando alguém muda um valor no BI.
 
-import { calcular, contaPassoAPasso, exposicaoMaxima, fluxoCaixa, fluxoProjeto, meses, mesRetorno, moeda, pct, tirMensal, vpl } from "./model";
+import { calcular, contaPassoAPasso, linhas18h, receitaGrade, exposicaoMaxima, fluxoCaixa, fluxoProjeto, meses, mesRetorno, moeda, pct, tirMensal, vpl } from "./model";
 import type { BeachParkState, Cenario } from "./types";
 
 export type Nivel = "critico" | "atencao" | "ok";
@@ -23,6 +23,10 @@ export interface Parecer {
   resumo: string;
   passos: { titulo: string; texto: string }[];
   precoRecomendado: number;
+  /** valor sugerido para abrir a negociação */
+  abertura: number;
+  /** até onde subir */
+  limite: number;
   precoTeto: number;
 }
 
@@ -41,7 +45,13 @@ export function parecerViabilidade(s: BeachParkState): Parecer {
 
   // Preço recomendado: o menor entre o valor por múltiplo e o teto pelo payback alvo, no cenário realista.
   const precoTeto = Math.max(0, realista.precoMaxPayback);
-  const precoRecomendado = Math.max(0, Math.min(realista.valorJusto, precoTeto));
+  // Nunca recomendar acima do que o Antônio pediu.
+  const precoRecomendado = Math.max(0, Math.min(realista.valorJusto, precoTeto, n.precoPedido));
+  const arred = (v: number) => Math.round(v / 5000) * 5000;
+  const ref = realista.reformaTotal;
+  // Se os números cobrem o pedido, a margem de negociação é a reforma (problema que já existe hoje).
+  const abertura = precoRecomendado >= n.precoPedido ? arred(Math.max(0, n.precoPedido - ref)) : arred(precoRecomendado * 0.9);
+  const limite = arred(precoRecomendado);
 
   let veredito: Parecer["veredito"];
   if (realista.lucroMensal > 0 && realista.paybackMeses <= n.paybackAlvoMeses && realista.folgaAposParcela >= 0) veredito = "viavel";
@@ -95,7 +105,14 @@ export function parecerViabilidade(s: BeachParkState): Parecer {
     },
   ];
 
-  return { veredito, titulo, resumo, passos, precoRecomendado, precoTeto };
+  if (conservador.folgaAposParcela < 0) {
+    passos.push({
+      titulo: "7. O risco do cenário conservador",
+      texto: `Se o primeiro ano vier fraco, o lucro cai para ${moeda(conservador.lucroMensal)} por mês e faltam ${moeda(-conservador.folgaAposParcela)} por mês para a parcela. A proteção é negociar carência, parcelas menores no inverno ou parte do preço atrelada ao faturamento.`,
+    });
+  }
+
+  return { veredito, titulo, resumo, passos, precoRecomendado, precoTeto, abertura, limite };
 }
 
 export function gerarOrientacoes(s: BeachParkState): Orientacao[] {
@@ -105,7 +122,10 @@ export function gerarOrientacoes(s: BeachParkState): Orientacao[] {
   const n = s.negociacao;
   const parecer = parecerViabilidade(s);
   const fluxo = fluxoCaixa(s, cen(s, "realista"));
-  const dif18h = planilha.gradeSemanal.confirmar18h - s.grade.celulas.flat(2).filter((c) => c.t === "confirmar").length * s.premissas.precoHora18;
+  const g18 = linhas18h(s);
+  const planilha18 = planilha.gradeSemanal.confirmar18h;
+  const corrigido18 = receitaGrade(s, { ...cen(s, "planilha"), corrigir18h: true }).confirmar18h;
+  const dif18h = planilha18 - corrigido18;
   const criticosPendentes = s.checklist.filter((c) => c.critico && c.status !== "ok");
   const riscos = s.checklist.filter((c) => c.status === "risco");
   const barPendente = s.checklist.find((c) => c.id === "operacao-bar")?.status !== "ok";
@@ -137,7 +157,10 @@ export function gerarOrientacoes(s: BeachParkState): Orientacao[] {
     nivel: n.propostaValor > parecer.precoTeto ? "critico" : n.propostaValor > parecer.precoRecomendado ? "atencao" : "ok",
     diretriz: "Ancorar a negociação no lucro comprovado e no custo da reforma, que é do vendedor.",
     diagnostico: `O pedido é ${moeda(n.precoPedido)}. Pelo cenário realista, a Arena vale cerca de ${moeda(realista.valorJusto)} e o teto para retorno em ${n.paybackAlvoMeses} meses é ${moeda(parecer.precoTeto)}. A drenagem ruim é um problema que já existe hoje: os ${moeda(realista.reformaTotal)} da reforma são um argumento direto para abater do preço.`,
-    acao: `Abrir com ${moeda(Math.round((parecer.precoRecomendado * 0.9) / 5000) * 5000)}, aceitar subir até ${moeda(Math.round(parecer.precoRecomendado / 5000) * 5000)} e pedir a reforma abatida do valor ou feita pelo vendedor antes da entrega.`,
+    acao:
+      parecer.precoRecomendado >= n.precoPedido
+        ? `Os números do realista cobrem o pedido. Mesmo assim, abrir com ${moeda(parecer.abertura)} (pedido menos a reforma da drenagem, que é um problema atual da Arena) e fechar no máximo em ${moeda(parecer.limite)}, condicionado aos números reais de 12 meses.`
+        : `Abrir com ${moeda(parecer.abertura)}, aceitar subir até ${moeda(parecer.limite)} e pedir a reforma abatida do valor ou feita pelo vendedor antes da entrega.`,
     metricas: [
       { rotulo: "Pedido", valor: moeda(n.precoPedido) },
       { rotulo: "Valor pelos números", valor: moeda(realista.valorJusto) },
@@ -161,19 +184,21 @@ export function gerarOrientacoes(s: BeachParkState): Orientacao[] {
     impacto: "Protege o caixa do Marco e da Equipe Marco Roza se o primeiro ano vier mais fraco.",
   });
 
-  if (Math.abs(dif18h) > 0) {
+  if (g18.length) {
+    const quadras18 = g18.reduce((a, g) => a + g.quadras, 0);
     lista.push({
       id: "linha18h",
-      titulo: "Linha das 18h da planilha",
-      nivel: "critico",
-      diretriz: "Confirmar com o Marco o que são os R$ 560 por quadra às 18h.",
-      diagnostico: `As 10 ligas estão às 19h, em células mescladas de 2 quadras, e batem com o resumo da planilha. Às 18h, porém, ${s.grade.celulas.flat(2).filter((c) => c.t === "confirmar").length} quadras estão com R$ 560 cada, enquanto a premissa da hora às 18h é R$ 60 (e a Q1 de segunda está com R$ 60). Se for R$ 60, a receita cai ${moeda(dif18h)} por semana, cerca de ${moeda(dif18h * s.premissas.semanasMes)} por mês.`,
-      acao: "Perguntar ao Marco se a linha das 18h é outra liga, aula coletiva ou erro de digitação, e ajustar a grade no capítulo Receitas.",
+      titulo: "Erro na linha 15 da planilha (18h)",
+      nivel: "atencao",
+      diretriz: "Usar a hora de quadra às 18h (R$ 60), não o valor da liga.",
+      diagnostico: `O Marco confirmou que repetiu o valor da liga, R$ 560, nas ${quadras18} quadras das 18h, de segunda a quinta. As 10 ligas da semana estão às 19h, em células mescladas de 2 quadras, e estão certas. Corrigindo as 18h para R$ 60 a hora, a linha cai de ${moeda(planilha18)} para ${moeda(corrigido18)} por semana: ${moeda(dif18h)} a menos, cerca de ${moeda(dif18h * s.premissas.semanasMes)} por mês. A correção já vale nos cenários otimista, realista e conservador.`,
+      acao: "Considerar o resultado da planilha superestimado nesse valor. Se o Marco quiser, ele pode corrigir a linha 15 da planilha original para R$ 60.",
       metricas: [
-        { rotulo: "Na planilha", valor: `${moeda(planilha.gradeSemanal.confirmar18h)}/semana` },
-        { rotulo: "Com R$ 60/hora", valor: `${moeda(planilha.gradeSemanal.confirmar18h - dif18h)}/semana` },
+        { rotulo: "Na planilha", valor: `${moeda(planilha18)}/semana` },
+        { rotulo: "Corrigido", valor: `${moeda(corrigido18)}/semana` },
+        { rotulo: "Diferença no mês", valor: moeda(dif18h * s.premissas.semanasMes) },
       ],
-      impacto: "É o maior ajuste isolado da conta: muda o resultado mensal em dezenas de milhares de reais.",
+      impacto: "É o maior ajuste isolado da conta: sozinho, tira cerca de 40% do resultado mensal da planilha.",
     });
   }
 

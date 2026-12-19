@@ -113,7 +113,7 @@ const CAMPOS: CampoCenario[] = [
   { chave: "taxaCartaoPct", rotulo: "Taxas de cartão e Pix", tipo: "pctNum" },
   { chave: "mesesFracos", rotulo: "Meses fracos no ano", tipo: "num", ajuda: "Inverno, chuva e férias." },
   { chave: "quedaMesesFracos", rotulo: "Queda nos meses fracos", tipo: "pct" },
-  { chave: "corrigir18h", rotulo: "Linha das 18h a R$ 60", tipo: "bool", ajuda: "Liga: usa a premissa de R$ 60 por quadra às 18h em vez dos R$ 560 da planilha." },
+  { chave: "corrigir18h", rotulo: "Erro das 18h corrigido (R$ 60)", tipo: "bool", ajuda: "Ligado: usa R$ 60 por quadra às 18h, como o Marco confirmou. Desligado: R$ 560 por quadra, como está na planilha." },
   { chave: "incluirSugeridos", rotulo: "Custos que faltavam", tipo: "bool" },
   { chave: "incluirProfessores", rotulo: "Professores parceiros", tipo: "bool" },
 ];
