@@ -91,6 +91,75 @@ export type Database = {
           },
         ]
       }
+      beachpark_estado: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          dados: NonNullable<Json>
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          dados: NonNullable<Json>
+          id?: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          dados?: NonNullable<Json>
+          id?: string
+        }
+        Relationships: []
+      }
+      beachpark_membros: {
+        Row: {
+          created_at: string
+          email: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          nome: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      beachpark_registros: {
+        Row: {
+          autor_email: string | null
+          autor_nome: string | null
+          created_at: string
+          id: string
+          texto: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          autor_email?: string | null
+          autor_nome?: string | null
+          created_at?: string
+          id?: string
+          texto: string
+          tipo?: string
+        }
+        Update: {
+          autor_email?: string | null
+          autor_nome?: string | null
+          created_at?: string
+          id?: string
+          texto?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       enrollments: {
         Row: {
           aluno_id: string
@@ -636,6 +705,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      beachpark_is_member: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
