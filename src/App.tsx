@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -33,7 +34,21 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CopilotoIA } from "@/components/CopilotoIA";
 import { InstallPwaBanner } from "@/components/InstallPwaBanner";
 
+const BeachPark = lazy(() => import("./pages/BeachPark"));
+
 const queryClient = new QueryClient();
+
+/** O estudo Beach Park tem Copiloto próprio e fica fora do app principal. */
+const ExtrasGlobais = () => {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/beachpark")) return null;
+  return (
+    <>
+      <CopilotoIA />
+      <InstallPwaBanner />
+    </>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -82,10 +97,20 @@ const App = () => (
                 }
               />
               <Route path="/arena-kiosk" element={<Navigate to="/arena-live" replace />} />
+              {/* Estudo de aquisição da Arena Beach Park: acesso só para membros (beachpark_membros) */}
+              <Route
+                path="/beachpark"
+                element={
+                  <ErrorBoundary fallbackTitle="Estudo Beach Park">
+                    <Suspense fallback={null}>
+                      <BeachPark />
+                    </Suspense>
+                  </ErrorBoundary>
+                }
+              />
               <Route path="*" element={<NotFound />} />
             </Routes>
-            <CopilotoIA />
-            <InstallPwaBanner />
+            <ExtrasGlobais />
           </AppProvider>
           </PrivacyProvider>
         </AuthProvider>
