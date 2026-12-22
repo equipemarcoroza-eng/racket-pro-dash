@@ -91,6 +91,58 @@ export type Database = {
           },
         ]
       }
+      beachpark_acessos: {
+        Row: {
+          aberto_em: string
+          agente: string | null
+          id: string
+          link_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aberto_em?: string
+          agente?: string | null
+          id?: string
+          link_id: string
+        }
+        Update: {
+          aberto_em?: string
+          agente?: string | null
+          id?: string
+          link_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "beachpark_acessos_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "beachpark_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      beachpark_apresentacoes: {
+        Row: {
+          dados: NonNullable<Json>
+          publicado_em: string
+          publicado_por: string | null
+          versao: string
+        }
+        ComputedFields: never
+        Insert: {
+          dados: NonNullable<Json>
+          publicado_em?: string
+          publicado_por?: string | null
+          versao: string
+        }
+        Update: {
+          dados?: NonNullable<Json>
+          publicado_em?: string
+          publicado_por?: string | null
+          versao?: string
+        }
+        Relationships: []
+      }
       beachpark_estado: {
         Row: {
           atualizado_em: string
@@ -110,6 +162,43 @@ export type Database = {
           atualizado_por?: string | null
           dados?: NonNullable<Json>
           id?: string
+        }
+        Relationships: []
+      }
+      beachpark_links: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          destinatario: string
+          expira_em: string
+          id: string
+          observacao: string | null
+          revogado: boolean
+          token: string
+          versao: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          destinatario: string
+          expira_em: string
+          id?: string
+          observacao?: string | null
+          revogado?: boolean
+          token?: string
+          versao: string
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          destinatario?: string
+          expira_em?: string
+          id?: string
+          observacao?: string | null
+          revogado?: boolean
+          token?: string
+          versao?: string
         }
         Relationships: []
       }
@@ -705,6 +794,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      beachpark_abrir_apresentacao: {
+        Args: { p_agente?: string; p_token: string }
+        Returns: Json
+      }
       beachpark_is_member: {
         Args: Record<PropertyKey, never>
         Returns: boolean

@@ -43,6 +43,13 @@
       "when": 1797701058457,
       "tag": "0005_grant_beachpark_estudo_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797932242114,
+      "tag": "0006_create_beachpark_apresentacoes_links_acessos",
+      "breakpoints": true
     }
   ]
 }
