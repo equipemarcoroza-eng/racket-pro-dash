@@ -150,7 +150,7 @@ function Painel({ membro }: { membro: Membro }) {
     return !!p && !!dados.estudo.atualizado_em && new Date(dados.estudo.atualizado_em) > new Date(p.publicado_em);
   };
 
-  const publicar = async () => {
+  const publicar = async (): Promise<boolean> => {
     setPublicando(true);
     try {
       // Lê o estudo de novo na hora de publicar: o painel pode estar aberto há horas.
@@ -161,8 +161,10 @@ function Painel({ membro }: { membro: Membro }) {
       await publicarSnapshot({ ...s, proposta, arena: arenaDaApresentacao(atual.estado, projecao), geradoEm: new Date().toISOString() }, membro);
       toast.success(`Apresentação ${NOME_VERSAO[versao]} publicada. Os links passam a mostrar estes números.`);
       await recarregar();
+      return true;
     } catch {
       toast.error("Não foi possível publicar. Verifique se a atualização do banco já foi aplicada.");
+      return false;
     } finally {
       setPublicando(false);
     }
@@ -193,6 +195,7 @@ function Painel({ membro }: { membro: Membro }) {
             <button
               type="button"
               className="ap-pilula"
+              aria-label="Links e acessos"
               onClick={() => {
                 setPainel(true);
                 recarregarLinks();
@@ -236,7 +239,7 @@ function PainelLinks(props: {
   membro: Membro;
   publicado?: { publicado_em: string; publicado_por: string | null };
   publicando: boolean;
-  publicar: () => Promise<void>;
+  publicar: () => Promise<boolean>;
   editado: boolean;
   estudo: { atualizado_em: string | null; atualizado_por: string | null };
   estudoMudou: boolean;
@@ -257,7 +260,13 @@ function PainelLinks(props: {
   const [copiado, setCopiado] = useState<string | null>(null);
 
   const copiar = async (l: LinkApresentacao) => {
-    await navigator.clipboard.writeText(urlDoLink(l.token));
+    try {
+      await navigator.clipboard.writeText(urlDoLink(l.token));
+    } catch {
+      // O Safari do iPhone e do iPad só copia logo depois de um toque: o link já existe na lista.
+      toast.success(`Link de ${l.destinatario} criado. Toque em "Copiar" na lista abaixo para copiar.`);
+      return;
+    }
     setCopiado(l.id);
     toast.success(`Link de ${l.destinatario} copiado.`);
     setTimeout(() => setCopiado(null), 2000);
@@ -266,8 +275,8 @@ function PainelLinks(props: {
   const status = (l: LinkApresentacao) => (l.revogado ? { t: "Desativado", c: "text-rose-300 border-rose-300/40" } : new Date(l.expira_em) < new Date() ? { t: "Vencido", c: "text-amber-200 border-amber-300/40" } : { t: "Ativo", c: "text-emerald-300 border-emerald-300/40" });
 
   return (
-    <div className="ap-scope fixed inset-0 z-[90] flex justify-end bg-black/50 backdrop-blur-sm" onClick={props.fechar}>
-      <aside className="ap-scroll ap-vidro h-full w-full max-w-xl overflow-y-auto !rounded-none !rounded-l-3xl !bg-[#0b0f33]/95 p-6" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Links e acessos">
+    <div className="ap-scope fixed inset-0 z-[90] flex justify-end bg-black/60" onClick={props.fechar}>
+      <aside className="ap-scroll h-full w-full max-w-xl overflow-y-auto rounded-l-3xl border-l border-white/10 bg-[#0b0f33] p-6 [-webkit-overflow-scrolling:touch]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Links e acessos">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="ap-display text-2xl font-extrabold">Links e acessos</h2>
@@ -286,7 +295,7 @@ function PainelLinks(props: {
           ))}
         </div>
 
-        <section className="ap-vidro mt-5 p-5">
+        <section className="ap-cartao mt-5 p-5">
           <p className="ap-eyebrow">1 · Publicar os números</p>
           <p className="mt-2 text-sm text-[color:var(--ap-ink-2)]">
             Os links mostram o último retrato publicado, não os dados ao vivo.{" "}
@@ -300,8 +309,13 @@ function PainelLinks(props: {
                 : `Estudo salvo em ${dataHora(props.estudo.atualizado_em)}${props.estudo.atualizado_por ? `, por ${props.estudo.atualizado_por}` : ""}.`}
             </p>
           )}
-          <details className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4" open>
-            <summary className="cursor-pointer text-sm font-bold">Projeção do Marco · mês cheio</summary>
+          <details className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <summary className="cursor-pointer text-sm font-bold">
+              Projeção do Marco · mês cheio{" "}
+              <span className="font-normal text-[color:var(--ap-ink-3)]">
+                ({Object.values(props.projecao).reduce((a, b) => a + b, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}/mês · tocar para editar)
+              </span>
+            </summary>
             <p className="mt-1 text-xs text-[color:var(--ap-ink-3)]">
               Receita com tudo cheio, por fonte. A tela "A Arena em números" mostra estes valores, e cada cenário aplica os descontos do estudo sobre eles. Vale para as duas versões.
             </p>
@@ -331,18 +345,16 @@ function PainelLinks(props: {
           </button>
         </section>
 
-        <section className="ap-vidro mt-4 p-5">
+        <section className="ap-cartao mt-4 p-5">
           <p className="ap-eyebrow">2 · Novo link</p>
           <form
             className="mt-3 space-y-3"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!publicado) {
-                toast.error("Publique esta versão antes de criar o link.");
-                return;
-              }
               setCriando(true);
               try {
+                // Sem publicação ainda, publica antes: o link precisa de números para mostrar.
+                if (!publicado && !(await props.publicar())) return;
                 const l = await props.criar({ versao, destinatario, observacao, dias, membro });
                 await copiar(l);
                 setDestinatario("");
@@ -390,7 +402,7 @@ function PainelLinks(props: {
               const s = status(l);
               const meus = acessos.filter((a) => a.link_id === l.id);
               return (
-                <li key={l.id} className="ap-vidro p-4">
+                <li key={l.id} className="ap-cartao p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-bold">{l.destinatario}</p>
