@@ -21,8 +21,8 @@ import {
 } from "lucide-react";
 import logoEquipe from "@/assets/logo.png";
 import seloBeachPark from "@/assets/beachpark-selo.png";
-import { moeda, moedaCurta, pct } from "@/lib/beachpark/model";
-import { CENARIOS_APRESENTACAO, capitalNecessario, parcelaVendedor, saldoVendedor, totalObras, totalReserva, type CenarioApresentacao } from "@/lib/beachpark/apresentacao/financas";
+import { moeda, moedaCurta, pct, type Resultado } from "@/lib/beachpark/model";
+import { CENARIOS_APRESENTACAO, capitalNecessario, resultadoArena, parcelaVendedor, saldoVendedor, totalObras, totalReserva, type CenarioApresentacao } from "@/lib/beachpark/apresentacao/financas";
 import { cn } from "@/lib/utils";
 import { useAp } from "./contexto";
 import { Cilindro, Contador, Medidor, Revelar, Slide, TituloAnimado, Vidro } from "./efeitos";
@@ -288,7 +288,7 @@ export function SlidePlano() {
             <h3 className="mt-3 text-lg font-bold">A compra</h3>
             <p className="mt-2 text-sm leading-relaxed text-[color:var(--ap-ink-2)]">
               Preço de <strong className="text-[color:var(--ap-ink)]">{moeda(proposta.preco)}</strong>: entrada de {moeda(proposta.entrada)} com o crédito e {moeda(saldoVendedor(proposta))} em {proposta.parcelasVendedor} parcelas de{" "}
-              <strong className="text-[color:var(--ap-ink)]">{moeda(parcelaVendedor(proposta))}</strong> direto com o vendedor{proposta.jurosVendedorPct === 0 ? ", sem juros" : ""}.
+              <strong className="text-[color:var(--ap-ink)]">{moeda(parcelaVendedor(proposta))}</strong> direto com o vendedor{proposta.jurosVendedorPct === 0 ? ", sem juros" : `, com juros de ${proposta.jurosVendedorPct.toLocaleString("pt-BR")}% ao mês`}.
             </p>
             <p className="mt-3 text-xs text-[color:var(--ap-ink-3)]">Condições com o vendedor em negociação.</p>
           </Vidro>
@@ -376,19 +376,26 @@ export function SlideQuanto() {
 export function SlideArenaNumeros() {
   const { arena, cenario, setCenario, aluguel, snap, versao } = useAp();
   const r = arena[cenario];
+  const p = resultadoArena(snap.arena, "planilha");
   const sem = snap.arena.premissas.semanasMes;
-  const fontes = [
-    { rotulo: "Ligas", valor: r.gradeSemanal.ligas * sem },
-    { rotulo: "Locações", valor: (r.gradeSemanal.locacao + r.gradeSemanal.confirmar18h) * sem },
-    { rotulo: "Fim de semana", valor: r.fdsMensal },
-    { rotulo: "Placas", valor: r.placasMensal },
-    { rotulo: "Bar (lucro)", valor: r.barMensal },
-    { rotulo: "Day use", valor: r.gradeSemanal.dayuse * sem },
-    { rotulo: "Eventos", valor: r.gradeSemanal.eventos * sem },
-    { rotulo: "Clube", valor: r.clubeMensal },
-  ]
-    .filter((f) => f.valor > 0)
-    .sort((a, b) => b.valor - a.valor);
+  const linhas = (x: Resultado) => [
+    x.gradeSemanal.locacao * sem + x.gradeSemanal.confirmar18h * sem,
+    x.gradeSemanal.ligas * sem,
+    x.fdsMensal,
+    x.clubeMensal,
+    x.placasMensal,
+    x.barMensal,
+    x.gradeSemanal.dayuse * sem,
+    x.gradeSemanal.eventos * sem,
+  ];
+  const rotulos = ["Locações", "Ligas", "Fim de semana", "Clube", "Placas", "Bar (lucro)", "Day use", "Eventos"];
+  const vr = linhas(r);
+  const vp = linhas(p);
+  const fontes = rotulos
+    .map((rotulo, i) => ({ rotulo, valor: vr[i], ref: vp[i] }))
+    .filter((f) => f.valor > 0 || f.ref > 0);
+  const totalProjecao = vp.reduce((a, b) => a + b, 0);
+  const totalCenario = vr.reduce((a, b) => a + b, 0);
   return (
     <Slide id="arena-numeros" rotulo="Quanto a Arena gera">
       <Cabecalho
@@ -433,9 +440,15 @@ export function SlideArenaNumeros() {
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <Revelar d={300}>
           <Vidro className="h-full p-6">
-            <h3 className="text-lg font-bold">De onde vem a receita · {NOME_CENARIO[cenario]}</h3>
-            <p className="mb-4 text-sm text-[color:var(--ap-ink-2)]">Valores de um mês cheio, antes dos meses fracos.</p>
-            <BarrasH itens={fontes} cor="var(--ap-s-arena)" />
+            <h3 className="text-lg font-bold">De onde vem a receita</h3>
+            <p className="mb-4 text-sm text-[color:var(--ap-ink-2)]">Projeção do Marco para um mês cheio e quanto dela entra na conta do cenário {NOME_CENARIO[cenario].toLowerCase()}.</p>
+            <BarrasH itens={fontes} cor="var(--ap-s-arena)" rotuloRef="Projeção" rotuloValor={NOME_CENARIO[cenario]} />
+            <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-t border-white/10 pt-3 text-sm font-semibold sm:grid-cols-[minmax(110px,160px)_1fr_auto_auto]">
+              <span>Total do mês</span>
+              <span className="hidden sm:block" />
+              <span className="ap-num w-[4.5rem] sm:w-24 whitespace-nowrap text-right text-[color:var(--ap-ink-3)]">{moedaCurta(totalProjecao)}</span>
+              <span className="ap-num w-[4.5rem] sm:w-24 whitespace-nowrap text-right">{moedaCurta(totalCenario)}</span>
+            </div>
           </Vidro>
         </Revelar>
         <Revelar d={420}>
@@ -458,7 +471,7 @@ export function SlideArenaNumeros() {
 /* ------------------------------------------------------------------ Capacidade de pagamento (Sicoob) */
 
 export function SlideCapacidade() {
-  const { cap, cenario, setCenario, aluguel } = useAp();
+  const { cap, cenario, setCenario, aluguel, resumo } = useAp();
   const c = cap[cenario];
   const equipeSem = c.equipe + aluguel;
   const cobre = Math.min(1, equipeSem / c.servicoPico);
@@ -467,7 +480,7 @@ export function SlideCapacidade() {
       <Cabecalho
         eyebrow="05 · A conta que importa"
         titulo={`Quem paga as parcelas: **a Equipe sozinha cobre ${pct(cobre)}.**`}
-        sub={`A Equipe já gera, hoje, ${moeda(c.equipe)} por mês, e deixa de pagar ${moeda(aluguel)} de aluguel depois da compra. A Arena só precisa completar o resto.`}
+        sub={`A Equipe fatura em média ${moeda(Math.round(resumo.media12.receita / 100) * 100)} por mês. Pagos a locação das quadras e o contador, sobram ${moeda(c.equipe)}. Depois da compra, ela ainda deixa de pagar ${moeda(aluguel)} de aluguel. A Arena só precisa completar o resto.`}
       />
       <div className="mt-10 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
         <Revelar d={200}>

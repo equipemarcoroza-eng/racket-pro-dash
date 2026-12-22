@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { mesclarEstado, type Membro } from "../store";
 import type { BeachParkState } from "../types";
-import { agregarEquipe, montarSnapshot, type LinhaPagamento, type LinhaReceita } from "./snapshot";
+import { agregarEquipe, montarSnapshot, PROPOSTA_REVISAO, type LinhaPagamento, type LinhaReceita } from "./snapshot";
 import type { AberturaLink, AcessoLink, LinkApresentacao, Proposta, Snapshot, VersaoApresentacao } from "./types";
 
 // As tabelas beachpark_* não estão no types.ts gerado pelo Lovable.
@@ -58,7 +58,11 @@ export function useDadosAoVivo(ativo: boolean) {
       }
       const alunosAtivos = alunosRes.count ?? 0;
       const publicadosLista: { versao: VersaoApresentacao; dados: Snapshot; publicado_em: string; publicado_por: string | null }[] = publicadosRes.data ?? [];
-      const propostaSalva = (v: VersaoApresentacao): Proposta | undefined => publicadosLista.find((p) => p.versao === v)?.dados?.proposta;
+      const propostaSalva = (v: VersaoApresentacao): Proposta | undefined => {
+        const p = publicadosLista.find((x) => x.versao === v)?.dados?.proposta;
+        // Condições publicadas antes da revisão atual são trocadas pelas novas de partida.
+        return p && p.revisao === PROPOSTA_REVISAO ? p : undefined;
+      };
       const snap = (v: VersaoApresentacao) => montarSnapshot({ versao: v, estado, meses, alunosAtivos, proposta: propostaSalva(v) });
       setDados({
         estado,

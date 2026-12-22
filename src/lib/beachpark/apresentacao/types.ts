@@ -27,6 +27,8 @@ export interface UsoCredito {
 }
 
 export interface Proposta {
+  /** versão das condições de partida; uma proposta publicada com revisão antiga é trocada pela nova */
+  revisao?: number;
   /** preço pedido pelo vendedor */
   preco: number;
   /** entrada paga ao vendedor */

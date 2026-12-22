@@ -378,20 +378,58 @@ function rotulosFinais<T extends { yy: number }>(itens: T[], min = 15): T[] {
 
 /* ------------------------------------------------------------------ Barras horizontais */
 
-export function BarrasH({ itens, cor = "var(--ap-s-arena)", formato = moedaCurta }: { itens: { rotulo: string; valor: number; nota?: string }[]; cor?: string; formato?: (v: number) => string }) {
-  const max = Math.max(...itens.map((i) => i.valor), 1);
+/**
+ * Barras horizontais. Com `ref` em cada item, a barra clara mostra a referência (a projeção
+ * cheia) e a barra cheia mostra o valor do cenário, com as duas colunas de números ao lado.
+ */
+export function BarrasH({
+  itens,
+  cor = "var(--ap-s-arena)",
+  formato = moedaCurta,
+  rotuloRef,
+  rotuloValor,
+}: {
+  itens: { rotulo: string; valor: number; ref?: number; nota?: string }[];
+  cor?: string;
+  formato?: (v: number) => string;
+  rotuloRef?: string;
+  rotuloValor?: string;
+}) {
+  const comRef = itens.some((i) => i.ref !== undefined);
+  const max = Math.max(...itens.map((i) => Math.max(i.valor, i.ref ?? 0)), 1);
+  const colunas = comRef ? "grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(110px,160px)_1fr_auto_auto]" : "grid-cols-[minmax(110px,160px)_1fr_auto]";
   return (
-    <ul className="space-y-2.5">
-      {itens.map((it, k) => (
-        <li key={it.rotulo} className="group grid grid-cols-[minmax(110px,160px)_1fr_auto] items-center gap-3 text-sm" title={it.nota}>
-          <span className="truncate text-[color:var(--ap-ink-2)]">{it.rotulo}</span>
-          <span className="h-3 overflow-hidden rounded-full bg-white/[0.06]">
-            <span className="ap-barra-h block h-full rounded-full" style={{ width: `${(it.valor / max) * 100}%`, background: cor, "--d": `${k * 90}ms` } as CSSProperties} />
-          </span>
-          <span className="ap-num w-20 text-right font-semibold">{formato(it.valor)}</span>
-        </li>
-      ))}
-    </ul>
+    <div>
+      {comRef && (rotuloRef || rotuloValor) && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--ap-ink-2)]">
+            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full bg-white/20" />Projeção do Marco</span>
+            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full" style={{ background: cor }} />Entra na conta</span>
+          </div>
+          <div className={`mb-2 grid ${colunas} gap-3 text-[11px] uppercase tracking-wider text-[color:var(--ap-ink-3)]`}>
+            <span />
+            <span className="hidden sm:block" />
+            <span className="w-[4.5rem] sm:w-24 text-right">{rotuloRef}</span>
+            <span className="w-[4.5rem] sm:w-24 text-right">{rotuloValor}</span>
+          </div>
+        </>
+      )}
+      <ul className="space-y-2.5">
+        {itens.map((it, k) => (
+          <li key={it.rotulo} className={`group grid ${colunas} items-center gap-3 text-sm`} title={it.nota}>
+            <span className="truncate text-[color:var(--ap-ink-2)]">{it.rotulo}</span>
+            <span className={`relative h-3 overflow-hidden rounded-full bg-white/[0.06] ${comRef ? "hidden sm:block" : ""}`}>
+              {it.ref !== undefined && (
+                <span className="ap-barra-h absolute inset-y-0 left-0 block rounded-full bg-white/20" style={{ width: `${(it.ref / max) * 100}%`, "--d": `${k * 90}ms` } as CSSProperties} />
+              )}
+              <span className="ap-barra-h relative block h-full rounded-full" style={{ width: `${(it.valor / max) * 100}%`, background: cor, "--d": `${k * 90 + 120}ms` } as CSSProperties} />
+            </span>
+            {comRef && <span className="ap-num w-[4.5rem] sm:w-24 whitespace-nowrap text-right text-[color:var(--ap-ink-3)]">{formato(it.ref ?? 0)}</span>}
+            <span className="ap-num w-[4.5rem] sm:w-24 whitespace-nowrap text-right font-semibold">{formato(it.valor)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ import {
   resumoEquipe,
   simularEstrutura,
 } from "./financas";
-import { agregarEquipe, mesDe, montarSnapshot, propostaPadrao, sanitizarEstado } from "./snapshot";
+import { agregarEquipe, mesDe, montarSnapshot, PROPOSTA_REVISAO, propostaPadrao, sanitizarEstado } from "./snapshot";
 import type { MesEquipe } from "./types";
 
 // Dados sintéticos (não são os números reais da Equipe)
@@ -76,7 +76,10 @@ describe("Retrato publicado", () => {
   it("a proposta padrão segue o arquivo do Sicoob", () => {
     const p = propostaPadrao(21480);
     expect(p.usos.reduce((a, u) => a + u.valor, 0)).toBe(p.sicoob.valor);
-    expect(parcelaVendedor(p)).toBeCloseTo(498000 / 36, 5);
+    // 498 mil em 36 parcelas a 1% ao mês (Price)
+    expect(parcelaVendedor(p)).toBeCloseTo(16540.73, 1);
+    expect(p.sicoob).toMatchObject({ prazoMeses: 36, carenciaMeses: 6 });
+    expect(p.revisao).toBe(PROPOSTA_REVISAO);
     expect(p.equipeMensal).toBe(21500);
   });
 });
@@ -97,7 +100,7 @@ describe("Capacidade de pagamento", () => {
     const p = { ...snap.proposta, carenciaVendedorMeses: 2 };
     const v = cronogramaVendedor(p, 40);
     expect(v[1]).toBe(0);
-    expect(v[2]).toBeCloseTo(13833.33, 1);
+    expect(v[2]).toBeCloseTo(16540.73, 1);
     expect(v.filter((x) => x > 0)).toHaveLength(36);
   });
 
@@ -113,7 +116,8 @@ describe("Capacidade de pagamento", () => {
 
   it("índice de cobertura usa o pico do serviço da dívida", () => {
     const c = capacidade(snap, "realista");
-    expect(c.servicoPico).toBeCloseTo(13833.33 + 14976.8, 0);
+    // vendedor a 1% + Sicoob em 36 meses a 1,5%
+    expect(c.servicoPico).toBeCloseTo(16540.73 + 10845.72, 0);
     expect(c.dscr).toBeCloseTo(c.geracao / c.servicoPico, 8);
     expect(c.sobra).toBeCloseTo(c.geracao - c.servicoPico, 8);
   });

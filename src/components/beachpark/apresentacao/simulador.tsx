@@ -80,7 +80,7 @@ export function SlideSimulador() {
             <Grupo titulo="Sicoob">
               <Faixa rotulo="Taxa" valor={proposta.sicoob.taxaMensalPct} min={0.8} max={3} passo={0.05} mostrar={taxa(proposta.sicoob.taxaMensalPct)} onChange={(v) => setProposta((p) => ({ ...p, sicoob: { ...p.sicoob, taxaMensalPct: v } }))} />
               <Faixa rotulo="Prazo" valor={proposta.sicoob.prazoMeses} min={12} max={60} passo={6} mostrar={`${proposta.sicoob.prazoMeses} meses`} onChange={(v) => setProposta((p) => ({ ...p, sicoob: { ...p.sicoob, prazoMeses: v } }))} />
-              <Faixa rotulo="Carência" valor={proposta.sicoob.carenciaMeses} min={0} max={6} passo={1} mostrar={`${proposta.sicoob.carenciaMeses} meses`} onChange={(v) => setProposta((p) => ({ ...p, sicoob: { ...p.sicoob, carenciaMeses: v } }))} ajuda="Na carência, paga só os juros." />
+              <Faixa rotulo="Carência" valor={proposta.sicoob.carenciaMeses} min={0} max={12} passo={1} mostrar={`${proposta.sicoob.carenciaMeses} meses`} onChange={(v) => setProposta((p) => ({ ...p, sicoob: { ...p.sicoob, carenciaMeses: v } }))} ajuda="Na carência, paga só os juros." />
             </Grupo>
             <Grupo titulo="Vendedor">
               <Faixa rotulo="Juros" valor={proposta.jurosVendedorPct} min={0} max={1.5} passo={0.1} mostrar={proposta.jurosVendedorPct === 0 ? "sem juros" : taxa(proposta.jurosVendedorPct)} onChange={(v) => setProposta((p) => ({ ...p, jurosVendedorPct: v }))} ajuda="Teste se o vendedor pedir juros sobre o parcelamento." />

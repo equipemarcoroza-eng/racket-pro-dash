@@ -77,17 +77,21 @@ export function sanitizarEstado(s: BeachParkState): BeachParkState {
 
 /**
  * Proposta de partida: a estrutura do arquivo "Projeto Beach Park ... Sicoob" do Marco.
- * Sicoob: R$ 300 mil para entrada, dreno, cobertura e reserva. Vendedor: saldo em 36 parcelas sem juros.
- * Taxa e prazo do Sicoob são estimativas até a proposta do banco.
+ * Sicoob: R$ 300 mil para entrada, dreno, cobertura e reserva, em 36 meses com 6 de carência.
+ * Vendedor: saldo em 36 parcelas com juros de 1% ao mês. A taxa do Sicoob é estimativa até a proposta do banco.
+ * Revisão 2 (22/12/2026): prazo, carência e juros do vendedor confirmados pelo Marco.
  */
+export const PROPOSTA_REVISAO = 2;
+
 export function propostaPadrao(equipeMensal: number): Proposta {
   return {
+    revisao: PROPOSTA_REVISAO,
     preco: 618000,
     entrada: 120000,
     parcelasVendedor: 36,
-    jurosVendedorPct: 0,
+    jurosVendedorPct: 1,
     carenciaVendedorMeses: 0,
-    sicoob: { valor: 300000, prazoMeses: 24, taxaMensalPct: 1.5, carenciaMeses: 3 },
+    sicoob: { valor: 300000, prazoMeses: 36, taxaMensalPct: 1.5, carenciaMeses: 6 },
     usos: [
       { id: "entrada", nome: "Entrada ao vendedor", valor: 120000, tipo: "entrada" },
       { id: "dreno", nome: "Drenagem das 6 quadras", valor: 75000, tipo: "obra" },
