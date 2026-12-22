@@ -2,7 +2,7 @@
 // Membros (logados): leem os dados ao vivo, publicam o retrato e gerenciam links.
 // Visitante com link: só chama a função beachpark_abrir_apresentacao.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { mesclarEstado, type Membro } from "../store";
 import type { BeachParkState } from "../types";
@@ -31,6 +31,8 @@ export interface DadosAoVivo {
   estado: BeachParkState;
   snapshots: Record<VersaoApresentacao, Snapshot>;
   publicados: Partial<Record<VersaoApresentacao, { publicado_em: string; publicado_por: string | null }>>;
+  /** quando e por quem o estudo foi salvo pela última vez */
+  estudo: { atualizado_em: string | null; atualizado_por: string | null };
 }
 
 /** Monta as duas apresentações com os números atuais do sistema (só para membros). */
@@ -39,12 +41,12 @@ export function useDadosAoVivo(ativo: boolean) {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
 
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (): Promise<DadosAoVivo | null> => {
     setCarregando(true);
     setErro(null);
     try {
       const [estadoRes, receitas, pagamentos, alunosRes, publicadosRes] = await Promise.all([
-        db.from("beachpark_estado").select("dados").eq("id", "principal").maybeSingle(),
+        db.from("beachpark_estado").select("dados,atualizado_em,atualizado_por").eq("id", "principal").maybeSingle(),
         lerTudo<LinhaReceita>("revenues", "vencimento,status,valor"),
         lerTudo<LinhaPagamento>("scheduled_payments", "vencimento,status,valor"),
         db.from("students").select("id", { count: "exact", head: true }).eq("status", "Ativo"),
@@ -64,13 +66,17 @@ export function useDadosAoVivo(ativo: boolean) {
         return p && p.revisao === PROPOSTA_REVISAO ? p : undefined;
       };
       const snap = (v: VersaoApresentacao) => montarSnapshot({ versao: v, estado, meses, alunosAtivos, proposta: propostaSalva(v) });
-      setDados({
+      const novo: DadosAoVivo = {
         estado,
         snapshots: { sicoob: snap("sicoob"), investidores: snap("investidores") },
         publicados: Object.fromEntries(publicadosLista.map((p) => [p.versao, { publicado_em: p.publicado_em, publicado_por: p.publicado_por }])),
-      });
+        estudo: { atualizado_em: estadoRes.data?.atualizado_em ?? null, atualizado_por: estadoRes.data?.atualizado_por ?? null },
+      };
+      setDados(novo);
+      return novo;
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao carregar os dados.");
+      return null;
     } finally {
       setCarregando(false);
     }
@@ -78,6 +84,23 @@ export function useDadosAoVivo(ativo: boolean) {
 
   useEffect(() => {
     if (ativo) carregar();
+  }, [ativo, carregar]);
+
+  // Quando alguém mexe no estudo, a apresentação do painel se refaz com os números novos.
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!ativo) return;
+    const canal = supabase
+      .channel("beachpark-apresentacao")
+      .on("postgres_changes", { event: "*", schema: "public", table: "beachpark_estado" }, () => {
+        if (espera.current) clearTimeout(espera.current);
+        espera.current = setTimeout(() => carregar(), 1500);
+      })
+      .subscribe();
+    return () => {
+      if (espera.current) clearTimeout(espera.current);
+      supabase.removeChannel(canal);
+    };
   }, [ativo, carregar]);
 
   return { dados, setDados, erro, carregando, recarregar: carregar };

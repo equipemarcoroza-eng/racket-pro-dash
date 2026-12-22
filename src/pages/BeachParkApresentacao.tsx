@@ -128,11 +128,19 @@ function Painel({ membro }: { membro: Membro }) {
     );
 
   const publicado = dados.publicados[versao];
+  const estudoMudou = (v: VersaoApresentacao) => {
+    const p = dados.publicados[v];
+    return !!p && !!dados.estudo.atualizado_em && new Date(dados.estudo.atualizado_em) > new Date(p.publicado_em);
+  };
 
   const publicar = async () => {
     setPublicando(true);
     try {
-      await publicarSnapshot({ ...snap, proposta: editadas[versao] ?? snap.proposta, geradoEm: new Date().toISOString() }, membro);
+      // Lê o estudo de novo na hora de publicar: o painel pode estar aberto há horas.
+      const atual = await recarregar();
+      const s = atual?.snapshots[versao];
+      if (!s) throw new Error("sem dados");
+      await publicarSnapshot({ ...s, proposta: editadas[versao] ?? s.proposta, geradoEm: new Date().toISOString() }, membro);
       toast.success(`Apresentação ${NOME_VERSAO[versao]} publicada. Os links passam a mostrar estes números.`);
       await recarregar();
     } catch {
@@ -174,6 +182,7 @@ function Painel({ membro }: { membro: Membro }) {
             >
               <Link2 className="size-3.5" />
               <span className="hidden sm:inline">Links</span>
+              {estudoMudou(versao) && <span className="size-2 rounded-full bg-amber-300" aria-label="O estudo mudou depois da última publicação" />}
             </button>
           </>
         }
@@ -187,6 +196,8 @@ function Painel({ membro }: { membro: Membro }) {
           publicando={publicando}
           publicar={publicar}
           editado={!!editadas[versao]}
+          estudo={dados.estudo}
+          estudoMudou={estudoMudou(versao)}
           links={links}
           acessos={acessos}
           criar={criar}
@@ -207,6 +218,8 @@ function PainelLinks(props: {
   publicando: boolean;
   publicar: () => Promise<void>;
   editado: boolean;
+  estudo: { atualizado_em: string | null; atualizado_por: string | null };
+  estudoMudou: boolean;
   links: LinkApresentacao[];
   acessos: { link_id: string; aberto_em: string }[];
   criar: ReturnType<typeof useLinks>["criar"];
@@ -258,6 +271,13 @@ function PainelLinks(props: {
             {publicado ? `Última publicação: ${dataHora(publicado.publicado_em)}${publicado.publicado_por ? `, por ${publicado.publicado_por}` : ""}.` : "Esta versão ainda não foi publicada."}
             {props.editado && " Há condições alteradas no simulador que entram nesta publicação."}
           </p>
+          {props.estudo.atualizado_em && (
+            <p className={cn("mt-2 text-sm", props.estudoMudou ? "font-semibold text-amber-200" : "text-[color:var(--ap-ink-3)]")}>
+              {props.estudoMudou
+                ? `O estudo foi alterado em ${dataHora(props.estudo.atualizado_em)}${props.estudo.atualizado_por ? `, por ${props.estudo.atualizado_por}` : ""}, depois desta publicação. Publique de novo para os links mostrarem os números novos.`
+                : `Estudo salvo em ${dataHora(props.estudo.atualizado_em)}${props.estudo.atualizado_por ? `, por ${props.estudo.atualizado_por}` : ""}.`}
+            </p>
+          )}
           <button type="button" className="ap-botao mt-3" onClick={props.publicar} disabled={props.publicando}>
             {props.publicando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             Publicar versão {NOME_VERSAO[versao]}
