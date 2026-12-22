@@ -54,6 +54,26 @@ export function mesclarEstado(salvo: Partial<BeachParkState> | null | undefined)
   };
 }
 
+/** Horário do banco em milissegundos (o banco devolve o horário num formato diferente do enviado). */
+const ms = (s: string | null | undefined) => {
+  const t = s ? new Date(s).getTime() : NaN;
+  return Number.isFinite(t) ? t : null;
+};
+
+/**
+ * Junta a edição local com a versão atual do servidor, parte por parte: o que esta aba mudou
+ * desde `base` (a última versão que ela conhecia) vem de `local`; o resto vem do servidor.
+ */
+export function juntarEstado(base: BeachParkState | null, local: BeachParkState, servidor: BeachParkState): BeachParkState {
+  if (!base) return local;
+  const chaves = new Set([...Object.keys(local), ...Object.keys(servidor)]) as Set<keyof BeachParkState>;
+  const r = { ...servidor } as Record<string, unknown>;
+  chaves.forEach((k) => {
+    if (JSON.stringify(base[k]) !== JSON.stringify(local[k])) r[k] = local[k];
+  });
+  return r as unknown as BeachParkState;
+}
+
 export type StatusSync = "carregando" | "salvo" | "salvando" | "erro" | "offline";
 
 export interface Membro {
@@ -101,6 +121,12 @@ export function useBeachParkEstado(membro: Membro | null) {
   const salvoRef = useRef<BeachParkState | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendente = useRef(false);
+  /** conta as edições locais: um salvamento só substitui a tela se nada foi editado no meio */
+  const edicao = useRef(0);
+  /** horários dos salvamentos feitos por esta aba (para ignorar o próprio eco do tempo real) */
+  const meusSalvamentos = useRef(new Set<number>());
+  /** horário da versão do servidor que esta aba conhece */
+  const versaoConhecida = useRef<number | null>(null);
   const secoesAlteradas = useRef(new Set<string>());
 
   const carregarRegistros = useCallback(async () => {
@@ -122,6 +148,7 @@ export function useBeachParkEstado(membro: Membro | null) {
       if (data?.dados) {
         const e = mesclarEstado(data.dados);
         salvoRef.current = e;
+        versaoConhecida.current = ms(data.atualizado_em);
         setEstadoLocal(e);
         setUltimaAlteracao({ por: data.atualizado_por, em: data.atualizado_em });
       } else {
@@ -133,22 +160,50 @@ export function useBeachParkEstado(membro: Membro | null) {
       carregarRegistros();
     })();
 
+    const aplicarRemoto = (novo: { dados?: BeachParkState; atualizado_por?: string | null; atualizado_em?: string | null }) => {
+      if (!novo?.dados) return;
+      // O eco do próprio salvamento desta aba não muda nada. O mesmo membro em outro aparelho, sim.
+      const t = ms(novo.atualizado_em);
+      if (t !== null && (meusSalvamentos.current.has(t) || t === versaoConhecida.current)) return;
+      // Edição local em andamento: o salvamento junta as duas (ver salvar).
+      if (pendente.current) return;
+      const e = mesclarEstado(novo.dados);
+      salvoRef.current = e;
+      versaoConhecida.current = t;
+      setEstadoLocal(e);
+      setUltimaAlteracao({ por: novo.atualizado_por ?? null, em: novo.atualizado_em ?? null });
+    };
+
+    // Ao voltar para a aba, ao reconectar ou ao voltar a internet, confere a versão do servidor:
+    // o tempo real pode ter perdido mudanças com o aparelho dormindo ou a aba em segundo plano.
+    const sincronizar = async () => {
+      if (!ativo || pendente.current) return;
+      const { data } = await db.from("beachpark_estado").select("*").eq("id", "principal").maybeSingle();
+      if (ativo && data) aplicarRemoto(data);
+    };
+    const aoVoltar = () => document.visibilityState === "visible" && sincronizar();
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", sincronizar);
+    window.addEventListener("online", sincronizar);
+
+    let conectouAntes = false;
     const canal = supabase
       .channel("beachpark")
       .on("postgres_changes", { event: "*", schema: "public", table: "beachpark_estado" }, (payload: { new?: { dados?: BeachParkState; atualizado_por?: string; atualizado_em?: string } }) => {
-        const novo = payload.new;
-        if (!novo?.dados || novo.atualizado_por === membro.nome) return;
-        if (pendente.current) return; // edição local em andamento: o próximo salvamento prevalece
-        const e = mesclarEstado(novo.dados);
-        salvoRef.current = e;
-        setEstadoLocal(e);
-        setUltimaAlteracao({ por: novo.atualizado_por ?? null, em: novo.atualizado_em ?? null });
+        if (payload.new) aplicarRemoto(payload.new);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "beachpark_registros" }, () => carregarRegistros())
-      .subscribe();
+      .subscribe((st: string) => {
+        if (st !== "SUBSCRIBED") return;
+        if (conectouAntes) sincronizar();
+        conectouAntes = true;
+      });
 
     return () => {
       ativo = false;
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", sincronizar);
+      window.removeEventListener("online", sincronizar);
       supabase.removeChannel(canal);
     };
   }, [membro, carregarRegistros]);
@@ -178,25 +233,43 @@ export function useBeachParkEstado(membro: Membro | null) {
   }, [registrarAlteracoes]);
 
   const salvar = useCallback(
-    async (e: BeachParkState) => {
+    async (e: BeachParkState, minhaEdicao: number) => {
       if (!membro) return;
       setStatus("salvando");
-      const agora = new Date().toISOString();
-      const { error } = await db
-        .from("beachpark_estado")
-        .upsert({ id: "principal", dados: e, atualizado_por: membro.nome, atualizado_em: agora });
-      pendente.current = false;
-      if (error) {
+      const antes = salvoRef.current;
+      // Grava só as partes que esta aba mudou, por cima da versão atual do servidor.
+      // Assim uma aba aberta há horas não apaga o que outra pessoa salvou nesse meio-tempo.
+      const { data: atual, error: erroLeitura } = await db.from("beachpark_estado").select("dados").eq("id", "principal").maybeSingle();
+      if (erroLeitura) {
+        pendente.current = false;
         setStatus("erro");
         return;
       }
-      const antes = salvoRef.current;
+      const servidor = atual?.dados ? mesclarEstado(atual.dados) : null;
+      const final = servidor ? juntarEstado(antes, e, servidor) : e;
+      const agora = new Date().toISOString();
+      meusSalvamentos.current.add(ms(agora)!);
+      const { error } = await db
+        .from("beachpark_estado")
+        .upsert({ id: "principal", dados: final, atualizado_por: membro.nome, atualizado_em: agora });
+      if (error) {
+        pendente.current = false;
+        setStatus("erro");
+        return;
+      }
       if (antes) {
         (Object.keys(ROTULO_SECAO) as (keyof BeachParkState)[]).forEach((k) => {
           if (JSON.stringify(antes[k]) !== JSON.stringify(e[k])) secoesAlteradas.current.add(ROTULO_SECAO[k]!);
         });
       }
-      salvoRef.current = e;
+      salvoRef.current = final;
+      versaoConhecida.current = ms(agora);
+      // Sem edição nova no meio do salvamento: a tela passa a mostrar o resultado junto
+      // (inclui o que outra pessoa salvou). Com edição nova, o próximo salvamento cuida disso.
+      if (edicao.current === minhaEdicao) {
+        pendente.current = false;
+        if (servidor) setEstadoLocal(final);
+      }
       setUltimaAlteracao({ por: membro.nome, em: agora });
       setStatus("salvo");
     },
@@ -208,9 +281,10 @@ export function useBeachParkEstado(membro: Membro | null) {
       setEstadoLocal((atual) => {
         const novo = fn(atual);
         pendente.current = true;
+        const minha = ++edicao.current;
         setStatus("salvando");
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => salvar(novo), 900);
+        timer.current = setTimeout(() => salvar(novo, minha), 900);
         return novo;
       });
     },
