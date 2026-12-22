@@ -35,13 +35,15 @@ import { CopilotoIA } from "@/components/CopilotoIA";
 import { InstallPwaBanner } from "@/components/InstallPwaBanner";
 
 const BeachPark = lazy(() => import("./pages/BeachPark"));
+const BeachParkApresentacao = lazy(() => import("./pages/BeachParkApresentacao"));
+const ApresentacaoPublica = lazy(() => import("./pages/ApresentacaoPublica"));
 
 const queryClient = new QueryClient();
 
 /** O estudo Beach Park tem Copiloto próprio e fica fora do app principal. */
 const ExtrasGlobais = () => {
   const { pathname } = useLocation();
-  if (pathname.startsWith("/beachpark")) return null;
+  if (pathname.startsWith("/beachpark") || pathname.startsWith("/ap/")) return null;
   return (
     <>
       <CopilotoIA />
@@ -104,6 +106,27 @@ const App = () => (
                   <ErrorBoundary fallbackTitle="Estudo Beach Park">
                     <Suspense fallback={null}>
                       <BeachPark />
+                    </Suspense>
+                  </ErrorBoundary>
+                }
+              />
+              {/* Apresentações Beach Park: membros apresentam e criam links; quem recebe abre por /ap/:token */}
+              <Route
+                path="/beachpark/apresentacao"
+                element={
+                  <ErrorBoundary fallbackTitle="Apresentações Beach Park">
+                    <Suspense fallback={null}>
+                      <BeachParkApresentacao />
+                    </Suspense>
+                  </ErrorBoundary>
+                }
+              />
+              <Route
+                path="/ap/:token"
+                element={
+                  <ErrorBoundary fallbackTitle="Apresentação">
+                    <Suspense fallback={null}>
+                      <ApresentacaoPublica />
                     </Suspense>
                   </ErrorBoundary>
                 }
