@@ -26,6 +26,18 @@ export interface UsoCredito {
   tipo: TipoUso;
 }
 
+/** Receita de um mês cheio (100%), como o Marco projetou para a apresentação. */
+export interface ProjecaoReceita {
+  locacoes: number;
+  ligas: number;
+  /** day use e torneio mensal de sábado e domingo */
+  fimDeSemana: number;
+  clube: number;
+  placas: number;
+  /** lucro do bar */
+  bar: number;
+}
+
 export interface Proposta {
   /** versão das condições de partida; uma proposta publicada com revisão antiga é trocada pela nova */
   revisao?: number;
@@ -47,6 +59,8 @@ export interface Proposta {
   /** saldo mensal projetado da Equipe Marco Roza (padrão: média dos últimos 12 meses fechados) */
   equipeMensal: number;
   horizonteMeses: number;
+  /** projeção do Marco usada no lugar das receitas da grade do estudo */
+  projecao?: ProjecaoReceita;
 }
 
 export interface Snapshot {

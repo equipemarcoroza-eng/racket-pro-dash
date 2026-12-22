@@ -1,7 +1,7 @@
 // Apresentações da Arena Beach Park para membros do estudo (/beachpark/apresentacao):
 // apresentar ao vivo com os números atuais, publicar o retrato e gerenciar os links individuais.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Check, Copy, Link2, Loader2, LockKeyhole, RefreshCw, Send, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -10,13 +10,23 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBeachParkAcesso, type Membro } from "@/lib/beachpark/store";
 import { publicarSnapshot, urlDoLink, useDadosAoVivo, useLinks } from "@/lib/beachpark/apresentacao/store";
-import type { LinkApresentacao, Proposta, VersaoApresentacao } from "@/lib/beachpark/apresentacao/types";
+import { arenaDaApresentacao, PROJECAO_MARCO } from "@/lib/beachpark/apresentacao/snapshot";
+import type { LinkApresentacao, ProjecaoReceita, Proposta, VersaoApresentacao } from "@/lib/beachpark/apresentacao/types";
 import { Deck } from "@/components/beachpark/apresentacao/Deck";
 import { Fundo } from "@/components/beachpark/apresentacao/efeitos";
 import { cn } from "@/lib/utils";
 import "@/components/beachpark/apresentacao/apresentacao.css";
 
 const NOME_VERSAO: Record<VersaoApresentacao, string> = { sicoob: "Sicoob", investidores: "Investidores" };
+const CAMPOS_PROJECAO: { id: keyof ProjecaoReceita; rotulo: string }[] = [
+  { id: "locacoes", rotulo: "Locações" },
+  { id: "ligas", rotulo: "Ligas" },
+  { id: "fimDeSemana", rotulo: "Fim de semana (day use e torneio)" },
+  { id: "clube", rotulo: "Clube" },
+  { id: "placas", rotulo: "Placas publicitárias" },
+  { id: "bar", rotulo: "Lucro do bar" },
+];
+
 const dataHora = (s: string) => new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 function Tela({ children }: { children: React.ReactNode }) {
@@ -103,8 +113,15 @@ function Painel({ membro }: { membro: Membro }) {
   const [editadas, setEditadas] = useState<Partial<Record<VersaoApresentacao, Proposta>>>({});
   const [painel, setPainel] = useState(false);
   const [publicando, setPublicando] = useState(false);
+  const [projecaoEditada, setProjecao] = useState<ProjecaoReceita | null>(null);
 
-  const snap = dados?.snapshots[versao] ?? null;
+  const base = dados?.snapshots[versao] ?? null;
+  const projecao = projecaoEditada ?? base?.proposta.projecao ?? PROJECAO_MARCO;
+  // A apresentação do painel já mostra a projeção como está nos campos, antes de publicar.
+  const snap = useMemo(
+    () => (base && dados ? { ...base, arena: arenaDaApresentacao(dados.estado, projecao), proposta: { ...base.proposta, projecao } } : null),
+    [base, dados, projecao],
+  );
 
   if (carregando && !dados)
     return (
@@ -139,8 +156,9 @@ function Painel({ membro }: { membro: Membro }) {
       // Lê o estudo de novo na hora de publicar: o painel pode estar aberto há horas.
       const atual = await recarregar();
       const s = atual?.snapshots[versao];
-      if (!s) throw new Error("sem dados");
-      await publicarSnapshot({ ...s, proposta: editadas[versao] ?? s.proposta, geradoEm: new Date().toISOString() }, membro);
+      if (!atual || !s) throw new Error("sem dados");
+      const proposta = { ...(editadas[versao] ?? s.proposta), projecao };
+      await publicarSnapshot({ ...s, proposta, arena: arenaDaApresentacao(atual.estado, projecao), geradoEm: new Date().toISOString() }, membro);
       toast.success(`Apresentação ${NOME_VERSAO[versao]} publicada. Os links passam a mostrar estes números.`);
       await recarregar();
     } catch {
@@ -197,6 +215,8 @@ function Painel({ membro }: { membro: Membro }) {
           publicar={publicar}
           editado={!!editadas[versao]}
           estudo={dados.estudo}
+          projecao={projecao}
+          setProjecao={setProjecao}
           estudoMudou={estudoMudou(versao)}
           links={links}
           acessos={acessos}
@@ -220,6 +240,8 @@ function PainelLinks(props: {
   editado: boolean;
   estudo: { atualizado_em: string | null; atualizado_por: string | null };
   estudoMudou: boolean;
+  projecao: ProjecaoReceita;
+  setProjecao: (p: ProjecaoReceita) => void;
   links: LinkApresentacao[];
   acessos: { link_id: string; aberto_em: string }[];
   criar: ReturnType<typeof useLinks>["criar"];
@@ -278,6 +300,31 @@ function PainelLinks(props: {
                 : `Estudo salvo em ${dataHora(props.estudo.atualizado_em)}${props.estudo.atualizado_por ? `, por ${props.estudo.atualizado_por}` : ""}.`}
             </p>
           )}
+          <details className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4" open>
+            <summary className="cursor-pointer text-sm font-bold">Projeção do Marco · mês cheio</summary>
+            <p className="mt-1 text-xs text-[color:var(--ap-ink-3)]">
+              Receita com tudo cheio, por fonte. A tela "A Arena em números" mostra estes valores, e cada cenário aplica os descontos do estudo sobre eles. Vale para as duas versões.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {CAMPOS_PROJECAO.map((c) => (
+                <label key={c.id} className="block text-xs text-[color:var(--ap-ink-2)]">
+                  {c.rotulo}
+                  <input
+                    type="number"
+                    min={0}
+                    step={100}
+                    inputMode="numeric"
+                    className="ap-input mt-1"
+                    value={props.projecao[c.id]}
+                    onChange={(e) => props.setProjecao({ ...props.projecao, [c.id]: Math.max(0, Number(e.target.value) || 0) })}
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-3 text-sm font-semibold">
+              Total: {props.projecao && Object.values(props.projecao).reduce((a, b) => a + b, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })} por mês
+            </p>
+          </details>
           <button type="button" className="ap-botao mt-3" onClick={props.publicar} disabled={props.publicando}>
             {props.publicando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             Publicar versão {NOME_VERSAO[versao]}

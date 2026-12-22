@@ -4,7 +4,7 @@
 
 import type { BeachParkState } from "../types";
 import { resumoEquipe } from "./financas";
-import type { MesEquipe, Proposta, Snapshot, VersaoApresentacao } from "./types";
+import type { MesEquipe, ProjecaoReceita, Proposta, Snapshot, VersaoApresentacao } from "./types";
 
 export interface LinhaReceita {
   vencimento: string;
@@ -80,8 +80,85 @@ export function sanitizarEstado(s: BeachParkState): BeachParkState {
  * Sicoob: R$ 300 mil para entrada, dreno, cobertura e reserva, em 36 meses com 6 de carência.
  * Vendedor: saldo em 36 parcelas com juros de 1% ao mês. A taxa do Sicoob é estimativa até a proposta do banco.
  * Revisão 2 (22/12/2026): prazo, carência e juros do vendedor confirmados pelo Marco.
+ * Revisão 3 (22/12/2026): receitas da Arena pela projeção que o Marco passou para a apresentação.
  */
-export const PROPOSTA_REVISAO = 2;
+export const PROPOSTA_REVISAO = 3;
+
+/** Projeção do Marco para um mês cheio (mensagem de 22/12/2026). */
+export const PROJECAO_MARCO: ProjecaoReceita = {
+  locacoes: 39600,
+  ligas: 22400,
+  fimDeSemana: 12400,
+  clube: 7500,
+  placas: 8400,
+  bar: 8000,
+};
+
+const somar = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * Ajusta o estudo para que o cenário "Planilha do Marco" (tudo cheio) dê exatamente a projeção
+ * do Marco em cada fonte. Os cenários continuam aplicando os próprios descontos (ocupação,
+ * meses fracos, impostos, custos) sobre esses valores, na mesma proporção do estudo.
+ * - Locações (inclui eventos e a linha das 18h, que hoje tem preço real de quadra) e ligas:
+ *   as células da grade são escaladas. O day use da grade sai: o do Marco está no fim de semana.
+ * - Fim de semana e placas: os valores dos itens ativos são escalados.
+ * - Clube: mensalidade = projeção ÷ pessoas do cenário cheio.
+ * - Bar: o lucro de cada cenário é escalado pela razão projeção ÷ lucro do cenário cheio.
+ */
+export function aplicarProjecao(s: BeachParkState, proj: ProjecaoReceita): BeachParkState {
+  const sem = s.premissas.semanasMes || 4;
+  let loc = 0;
+  let liga = 0;
+  s.grade.celulas.forEach((d) =>
+    d.forEach((qs) =>
+      qs.forEach((c) => {
+        const v = Number(c.v) || 0;
+        if (c.t === "locacao" || c.t === "evento" || c.t === "confirmar") loc += v;
+        if (c.t === "liga") liga += v;
+      }),
+    ),
+  );
+  const fator = (alvo: number, atual: number) => (atual > 0 ? alvo / atual : 0);
+  const kLoc = fator(proj.locacoes, loc * sem);
+  const kLiga = fator(proj.ligas, liga * sem);
+  const celulas = s.grade.celulas.map((d) =>
+    d.map((qs) =>
+      qs.map((c) => {
+        const v = Number(c.v) || 0;
+        if (c.t === "locacao" || c.t === "evento" || c.t === "confirmar") return { v: v * kLoc, t: c.t === "confirmar" ? ("locacao" as const) : c.t };
+        if (c.t === "liga") return { ...c, v: v * kLiga };
+        if (c.t === "dayuse") return { ...c, v: 0 };
+        return c;
+      }),
+    ),
+  );
+  const fdsAtual = somar(s.fds.filter((f) => f.ativo).map((f) => f.vezesMes * f.pessoas * f.preco));
+  const kFds = fator(proj.fimDeSemana, fdsAtual);
+  const placasAtual = somar(s.placas.filter((p) => p.ativo).map((p) => p.valor));
+  const kPlacas = fator(proj.placas, placasAtual);
+  const cheio = s.cenarios.find((c) => c.id === "planilha");
+  const pessoasClube = cheio?.clubePessoas || s.clube.pessoas || 50;
+  const barCheio = cheio?.barLucro ?? 0;
+  return {
+    ...s,
+    grade: { ...s.grade, celulas },
+    fds: s.fds.map((f) => (f.ativo ? { ...f, preco: f.preco * kFds } : f)),
+    placas: s.placas.map((p) => (p.ativo ? { ...p, valor: p.valor * kPlacas } : p)),
+    clube: { ...s.clube, mensalidade: proj.clube / pessoasClube },
+    cenarios: s.cenarios.map((c) => ({
+      ...c,
+      // a linha das 18h passou a ter preço real de quadra: não há mais erro a corrigir
+      corrigir18h: false,
+      barLucro: barCheio > 0 ? c.barLucro * (proj.bar / barCheio) : c.id === "planilha" ? proj.bar : c.barLucro,
+    })),
+  };
+}
+
+/** O estudo como entra na apresentação: sem dados internos e com a projeção do Marco. */
+export function arenaDaApresentacao(estado: BeachParkState, projecao?: ProjecaoReceita): BeachParkState {
+  return aplicarProjecao(sanitizarEstado(estado), projecao ?? PROJECAO_MARCO);
+}
 
 export function propostaPadrao(equipeMensal: number): Proposta {
   return {
@@ -100,6 +177,7 @@ export function propostaPadrao(equipeMensal: number): Proposta {
     ],
     equipeMensal: Math.round(equipeMensal / 100) * 100,
     horizonteMeses: 48,
+    projecao: { ...PROJECAO_MARCO },
   };
 }
 
@@ -113,11 +191,12 @@ export function montarSnapshot(args: {
 }): Snapshot {
   const geradoEm = (args.agora ?? new Date()).toISOString();
   const resumo = resumoEquipe(args.meses, geradoEm);
+  const proposta = args.proposta ?? propostaPadrao(resumo.media12.saldo);
   return {
     versao: args.versao,
     geradoEm,
     equipe: { meses: resumo.meses, alunosAtivos: args.alunosAtivos },
-    arena: sanitizarEstado(args.estado),
-    proposta: args.proposta ?? propostaPadrao(resumo.media12.saldo),
+    arena: arenaDaApresentacao(args.estado, proposta.projecao),
+    proposta,
   };
 }

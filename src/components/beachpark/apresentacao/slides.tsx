@@ -379,16 +379,15 @@ export function SlideArenaNumeros() {
   const p = resultadoArena(snap.arena, "planilha");
   const sem = snap.arena.premissas.semanasMes;
   const linhas = (x: Resultado) => [
-    x.gradeSemanal.locacao * sem + x.gradeSemanal.confirmar18h * sem,
+    (x.gradeSemanal.locacao + x.gradeSemanal.confirmar18h + x.gradeSemanal.eventos) * sem,
     x.gradeSemanal.ligas * sem,
     x.fdsMensal,
     x.clubeMensal,
     x.placasMensal,
     x.barMensal,
     x.gradeSemanal.dayuse * sem,
-    x.gradeSemanal.eventos * sem,
   ];
-  const rotulos = ["Locações", "Ligas", "Fim de semana", "Clube", "Placas", "Bar (lucro)", "Day use", "Eventos"];
+  const rotulos = ["Locações", "Ligas", "Fim de semana", "Clube", "Placas", "Bar (lucro)", "Day use"];
   const vr = linhas(r);
   const vp = linhas(p);
   const fontes = rotulos

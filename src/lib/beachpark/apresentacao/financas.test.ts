@@ -12,7 +12,7 @@ import {
   resumoEquipe,
   simularEstrutura,
 } from "./financas";
-import { agregarEquipe, mesDe, montarSnapshot, PROPOSTA_REVISAO, propostaPadrao, sanitizarEstado } from "./snapshot";
+import { agregarEquipe, aplicarProjecao, mesDe, montarSnapshot, PROJECAO_MARCO, PROPOSTA_REVISAO, propostaPadrao, sanitizarEstado } from "./snapshot";
 import type { MesEquipe } from "./types";
 
 // Dados sintéticos (não são os números reais da Equipe)
@@ -153,5 +153,40 @@ describe("Investidores", () => {
     const r = simularEstrutura(snap, "realista", PARAMS_INVESTIDOR_PADRAO, "minoritario");
     expect(r.mesesDuracao).toBe(48);
     expect(r.pagamentos[47]).toBeGreaterThan(300000 * 1.4);
+  });
+});
+
+describe("Projeção do Marco", () => {
+  const estado = estadoInicial();
+  const ajustado = aplicarProjecao(estado, PROJECAO_MARCO);
+  const cenario = (id: string) => ajustado.cenarios.find((c) => c.id === id)!;
+
+  it("o cenário cheio dá exatamente a projeção em cada fonte", () => {
+    const r = calcular(ajustado, cenario("planilha"));
+    const sem = ajustado.premissas.semanasMes;
+    const g = r.gradeSemanal;
+    expect((g.locacao + g.confirmar18h + g.eventos) * sem).toBeCloseTo(39600, 4);
+    expect(g.ligas * sem).toBeCloseTo(22400, 4);
+    expect(g.dayuse).toBe(0);
+    expect(r.fdsMensal).toBeCloseTo(12400, 4);
+    expect(r.clubeMensal).toBeCloseTo(7500, 4);
+    expect(r.placasMensal).toBeCloseTo(8400, 4);
+    expect(r.barMensal).toBeCloseTo(8000, 4);
+  });
+
+  it("cada cenário desconta na mesma proporção do estudo", () => {
+    const r = calcular(ajustado, cenario("realista"));
+    const sem = ajustado.premissas.semanasMes;
+    const g = r.gradeSemanal;
+    expect((g.locacao + g.confirmar18h + g.eventos) * sem).toBeCloseTo(39600 * 0.65, 4);
+    expect(g.ligas * sem).toBeCloseTo(22400 * 0.85, 4);
+    expect(r.clubeMensal).toBeCloseTo(7500 * (40 / 50), 4);
+    expect(r.barMensal).toBeCloseTo(3500 * (8000 / 5000), 4);
+  });
+
+  it("o retrato publicado usa a projeção da proposta", () => {
+    const snap = montarSnapshot({ versao: "sicoob", estado, meses: [], alunosAtivos: 0 });
+    expect(snap.proposta.projecao).toEqual(PROJECAO_MARCO);
+    expect(calcular(snap.arena, snap.arena.cenarios.find((c) => c.id === "planilha")!).barMensal).toBeCloseTo(8000, 4);
   });
 });
